@@ -4,7 +4,7 @@
   "description": "Raise the drawbridges for sailboats, then get the cars across town.",
   "author": "bengreenier",
   "sdk": 1,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "capabilities": [
     "storage",
     "stamps",

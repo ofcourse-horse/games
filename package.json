@@ -10,7 +10,7 @@
     "test": "node smoke.js"
   },
   "dependencies": {
-    "@ofcourse-horse/sdk": "https://codeload.github.com/ofcourse-horse/sdk/tar.gz/bd74f650b16b49e2f8a9f51d8194c80b8bf3e533"
+    "@ofcourse-horse/sdk": "https://codeload.github.com/ofcourse-horse/sdk/tar.gz/3ffd0934480c3e540364c65f5225a86c1ff17015"
   },
   "devDependencies": {
     "playwright": "1.66.1"

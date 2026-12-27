@@ -104,6 +104,23 @@ try {
         { timeout: 3000 },
       );
     }
+    await frame.evaluate(async () => {
+      const sdk = await horse.ready();
+      sdk.finishDay(-1);
+      sdk.finishDay(4);
+      sdk.exit("stamps");
+    });
+    await page.waitForFunction(
+      () => document.querySelector("pre").textContent.includes('exit "stamps"'),
+      null,
+      { timeout: 3000 },
+    );
+    const log = await page.locator("pre").innerText();
+    assert.equal(log.includes("finishDay -1"), false);
+    assert.equal(
+      log.includes("finishDay 4"),
+      g.capabilities.includes("stamps"),
+    );
     assert.equal(errors.length, 0);
     await page.close();
   }

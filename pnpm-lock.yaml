@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@ofcourse-horse/sdk':
-        specifier: https://codeload.github.com/ofcourse-horse/sdk/tar.gz/bd74f650b16b49e2f8a9f51d8194c80b8bf3e533
-        version: https://codeload.github.com/ofcourse-horse/sdk/tar.gz/bd74f650b16b49e2f8a9f51d8194c80b8bf3e533
+        specifier: https://codeload.github.com/ofcourse-horse/sdk/tar.gz/3ffd0934480c3e540364c65f5225a86c1ff17015
+        version: https://codeload.github.com/ofcourse-horse/sdk/tar.gz/3ffd0934480c3e540364c65f5225a86c1ff17015
     devDependencies:
       playwright:
         specifier: 1.66.1
@@ -18,9 +18,9 @@ importers:
 
 packages:
 
-  '@ofcourse-horse/sdk@https://codeload.github.com/ofcourse-horse/sdk/tar.gz/bd74f650b16b49e2f8a9f51d8194c80b8bf3e533':
-    resolution: {gitHosted: true, integrity: sha512-BpFYFkVtAKB9mawWxUHYueuNi+WtSBzrSWnYq5lgZOA4xKvf0LD3P5Wvvm6Fb5Seac5QWmdx1FII07AmTtWshQ==, tarball: https://codeload.github.com/ofcourse-horse/sdk/tar.gz/bd74f650b16b49e2f8a9f51d8194c80b8bf3e533}
-    version: 0.1.0
+  '@ofcourse-horse/sdk@https://codeload.github.com/ofcourse-horse/sdk/tar.gz/3ffd0934480c3e540364c65f5225a86c1ff17015':
+    resolution: {tarball: https://codeload.github.com/ofcourse-horse/sdk/tar.gz/3ffd0934480c3e540364c65f5225a86c1ff17015}
+    version: 0.2.0
 
   playwright-core@1.66.1:
     resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
@@ -34,7 +34,7 @@ packages:
 
 snapshots:
 
-  '@ofcourse-horse/sdk@https://codeload.github.com/ofcourse-horse/sdk/tar.gz/bd74f650b16b49e2f8a9f51d8194c80b8bf3e533': {}
+  '@ofcourse-horse/sdk@https://codeload.github.com/ofcourse-horse/sdk/tar.gz/3ffd0934480c3e540364c65f5225a86c1ff17015': {}
 
   playwright-core@1.66.1: {}
 

@@ -4,7 +4,7 @@
   "description": "Assign platforms and decide how long to hold the train for late riders.",
   "author": "bengreenier",
   "sdk": 1,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "capabilities": [
     "storage",
     "stamps",

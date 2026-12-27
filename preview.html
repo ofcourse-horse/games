@@ -44,6 +44,12 @@
     game,
     await (await fetch(game.entry)).json(),
     (type, value) => {
+      if (type === "exit")
+        player.close().then(() => {
+          frame.style.display = "none";
+          menu.focus();
+          menu.selectedIndex = -1;
+        });
       log.textContent += type + " " + JSON.stringify(value) + "\n";
     },
   );

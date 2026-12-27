@@ -33,3 +33,6 @@ browser storage or access to the parent. State how to play, list asset rights an
 explain requested capabilities in the PR. A maintainer reviews every submission,
 including source, assets, dependencies and privilege changes, before merging.
 The sandbox does not enforce CPU limits or prevent all outbound navigation.
+## Navigation and arcade stamps
+
+Give players a visible Back to arcade button that calls horse.exit(). Use horse.exit("stamps") to open the stamp book. The player waits for your synchronous close listener before removing the frame. With stamps permission, horse.finishDay(1) reports completion of day one. The host dates progress, scopes it to the running game, and evaluates shared challenges. Skip progress in tutorials, demos and developer runs.

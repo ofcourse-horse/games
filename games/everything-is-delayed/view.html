@@ -65,3 +65,44 @@ button.row:active{transform:none;background:var(--line)}.row canvas{width:66px;h
 <div id="safe" style="position:absolute;height:var(--sb);width:0"></div>
 <div id="title"><h1>Everything is delayed</h1></div>
 <div id="ov"><div id="card" role="dialog" aria-modal="true"></div></div>
+
+<style>
+/* Keep navigation inside the game, including on pause and result screens. */
+#arcade {position:absolute;z-index:5;top:max(12px,var(--st));left:14px;display:flex;gap:8px}
+#arcade button {background:var(--sheet);color:var(--ink);box-shadow:0 3px 14px #0003;border-radius:18px;padding:0 15px;font:700 15px var(--text)}
+#arcade button:hover,#zoom button:hover,.row:hover,.go:hover{filter:brightness(.92)}
+button:focus-visible{outline:3px solid #ffce29;outline-offset:-4px}
+body:not(.lobby) #arcade .book{display:none}
+@media(max-width:899px){
+  body:not(.lobby):not(.paused) #arcade{display:none}
+  .paused #card{max-height:calc(100% - 82px - var(--st))}
+  #title{padding-top:72px}
+  .lobby #card{max-height:calc(100% - 174px - var(--st))}
+}
+@media(min-width:900px){
+  body{--panel:clamp(340px,32vw,460px)}
+  #arcade button{cursor:pointer}
+  #hud{max-width:min(620px,60vw)}
+  #ov:not(.clear) #card{top:0;bottom:0;height:fit-content;max-height:calc(100% - 100px);border-radius:22px;padding:18px 22px}
+  .grab{display:none}
+  .lobby #stage{right:var(--panel)}
+  body.lobby{display:flex;align-items:flex-end;justify-content:center;flex-direction:column}
+  body.lobby::before{content:"";position:absolute;inset:0 0 0 auto;width:var(--panel);background:var(--sheet)}
+  .lobby #title{position:relative;inset:auto;width:var(--panel);height:auto;padding:18px 24px 0;flex:none;background:var(--sheet);color:var(--ink);text-align:left}
+  .lobby #title h1{font-size:clamp(36px,3.4vw,54px);text-wrap:balance;letter-spacing:-.045em}
+  .lobby #title p{font-size:16px}
+  .lobby #ov{position:relative;inset:auto;width:var(--panel);background:none;overflow:auto;min-height:0}
+  .lobby #card{position:relative;inset:auto;width:100%;max-width:none;max-height:none;padding:18px 24px 28px;border-radius:0;box-shadow:none;transform:none;transition:none}
+  .lobby #zoom{display:none}
+  #zoom{right:24px;bottom:24px}
+  #zoom button{cursor:pointer}
+  #tip{left:18px;right:auto;max-width:min(330px,31vw)}
+  @media(max-height:650px){
+    .lobby #title{padding:16px 24px}
+    .lobby #title h1{font-size:29px}
+    .lobby #title p{display:none}
+    .lobby #card{padding-top:10px}
+  }
+}
+</style>
+<nav id="arcade"><button id="leaveArcade">← Back to arcade</button><button class="book" id="arcadeBook">Stamp book</button></nav>

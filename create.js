@@ -14,9 +14,12 @@ const manifest = validateGame({
 const dir = "games/" + id + "/";
 mkdirSync(dir);
 writeFileSync(dir + "horse.json", JSON.stringify(manifest, null, 2));
-writeFileSync(dir + "view.html", '<button id="score">Play</button>');
+writeFileSync(
+  dir + "view.html",
+  '<button id="exit">Back to arcade</button><button id="score">Play</button>',
+);
 writeFileSync(
   dir + "game.js",
-  'const button=document.querySelector("#score");\nbutton.onclick=()=>{button.textContent=horse.storage.score=Number(horse.storage.score||0)+1};\n',
+  'document.querySelector("#exit").onclick=()=>horse.exit();\nconst button=document.querySelector("#score");\nbutton.onclick=()=>{button.textContent=horse.storage.score=Number(horse.storage.score||0)+1};\n',
 );
 copyFileSync("template.png", dir + "thumbnail.png");
