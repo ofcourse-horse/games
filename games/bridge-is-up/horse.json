@@ -1,0 +1,92 @@
+{
+  "id": "bridge-is-up",
+  "title": "Bridge is up",
+  "description": "Raise the drawbridges for sailboats, then get the cars across town.",
+  "author": "bengreenier",
+  "sdk": 1,
+  "version": "1.0.0",
+  "capabilities": [
+    "storage",
+    "stamps",
+    "share",
+    "haptics"
+  ],
+  "stamps": [
+    {
+      "id": "day5",
+      "title": "Regular"
+    },
+    {
+      "id": "day10",
+      "title": "Old salt"
+    },
+    {
+      "id": "day15",
+      "title": "Canal legend"
+    },
+    {
+      "id": "cars100",
+      "title": "Busy road"
+    },
+    {
+      "id": "boats30",
+      "title": "Busy water"
+    },
+    {
+      "id": "tall",
+      "title": "Tall order"
+    },
+    {
+      "id": "convoy",
+      "title": "Convoy"
+    },
+    {
+      "id": "five",
+      "title": "Bridge town"
+    },
+    {
+      "id": "keeper",
+      "title": "Day off"
+    },
+    {
+      "id": "pro",
+      "title": "Full power"
+    },
+    {
+      "id": "ducks",
+      "title": "Make way"
+    },
+    {
+      "id": "rich",
+      "title": "Jackpot"
+    },
+    {
+      "id": "goals",
+      "title": "Go-getter"
+    },
+    {
+      "id": "calm",
+      "title": "Smooth sailing"
+    },
+    {
+      "id": "ferry",
+      "title": "All aboard"
+    },
+    {
+      "id": "tunnel",
+      "title": "Underground"
+    },
+    {
+      "id": "daily",
+      "title": "Commuter"
+    },
+    {
+      "id": "daily3",
+      "title": "Season pass"
+    },
+    {
+      "id": "all",
+      "title": "Complete set"
+    }
+  ]
+}

@@ -1,0 +1,61 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Game workshop</title>
+<style>
+  body {
+    background: #110c25;
+    color: #fff2cf;
+    font: 16px system-ui;
+  }
+  iframe {
+    display: block;
+    border: 0;
+    width: min(100%, 1000px);
+    height: 77vh;
+    margin: 12px auto;
+  }
+  pre {
+    white-space: pre-wrap;
+  }
+</style>
+<select></select>
+<button id="mobile">Phone / desktop</button> <button id="pause">Pause</button>
+<button id="restart">Reload</button> <button id="inspect">Inspect save</button>
+<iframe title="Preview" sandbox="allow-scripts"></iframe>
+<pre></pre>
+<script type="module">
+  import { mount, catalog } from "/sdk.js";
+  const games = catalog(
+    await (await fetch("/catalog.json")).json(),
+    location.origin,
+  );
+  const game =
+    games.find(
+      (g) => g.id === new URLSearchParams(location.search).get("game"),
+    ) || games[0];
+  const menu = document.querySelector("select"),
+    frame = document.querySelector("iframe"),
+    log = document.querySelector("pre");
+  for (const g of games)
+    menu.add(new Option(g.title, g.id, false, g.id === game.id));
+  menu.onchange = () => (location.search = "?game=" + menu.value);
+  const player = mount(
+    frame,
+    game,
+    await (await fetch(game.entry)).json(),
+    (type, value) => {
+      log.textContent += type + " " + JSON.stringify(value) + "\n";
+    },
+  );
+  document.querySelector("#pause").onclick = player.pause;
+  document.querySelector("#mobile").onclick = () =>
+    (frame.style.maxWidth = frame.style.maxWidth ? "" : "390px");
+  document.querySelector("#inspect").onclick = () =>
+    (log.textContent +=
+      localStorage.getItem("horse:v1:" + game.id + ":save") + "\n");
+  document.querySelector("#restart").onclick = async () => {
+    await player.close();
+    location.reload();
+  };
+  new EventSource("/events").onmessage = () => location.reload();
+</script>

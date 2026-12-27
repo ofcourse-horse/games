@@ -1,0 +1,112 @@
+{
+  "id": "everything-is-delayed",
+  "title": "Everything is delayed",
+  "description": "Assign platforms and decide how long to hold the train for late riders.",
+  "author": "bengreenier",
+  "sdk": 1,
+  "version": "1.0.0",
+  "capabilities": [
+    "storage",
+    "stamps",
+    "share",
+    "haptics"
+  ],
+  "stamps": [
+    {
+      "id": "full1",
+      "title": "Packed in"
+    },
+    {
+      "id": "roll5",
+      "title": "On a roll"
+    },
+    {
+      "id": "ex",
+      "title": "Express post"
+    },
+    {
+      "id": "big",
+      "title": "Jackpot"
+    },
+    {
+      "id": "pals",
+      "title": "Good neighbors"
+    },
+    {
+      "id": "pal2",
+      "title": "Dream street"
+    },
+    {
+      "id": "calm",
+      "title": "Right on time"
+    },
+    {
+      "id": "duck",
+      "title": "Quack"
+    },
+    {
+      "id": "day10",
+      "title": "Regular"
+    },
+    {
+      "id": "r500",
+      "title": "People mover"
+    },
+    {
+      "id": "p7",
+      "title": "Grand station"
+    },
+    {
+      "id": "all12",
+      "title": "Complete set"
+    },
+    {
+      "id": "dog",
+      "title": "Good dog"
+    },
+    {
+      "id": "roll16",
+      "title": "Unstoppable"
+    },
+    {
+      "id": "day20",
+      "title": "Station legend"
+    },
+    {
+      "id": "friends4",
+      "title": "Main street"
+    },
+    {
+      "id": "night",
+      "title": "Lights out"
+    },
+    {
+      "id": "sea5",
+      "title": "Shore leave"
+    },
+    {
+      "id": "sealong",
+      "title": "All ashore"
+    },
+    {
+      "id": "sea10",
+      "title": "Harbor master"
+    },
+    {
+      "id": "grand",
+      "title": "Going up"
+    },
+    {
+      "id": "daily",
+      "title": "Commuter"
+    },
+    {
+      "id": "long",
+      "title": "Long haul"
+    },
+    {
+      "id": "daily3",
+      "title": "Season ticket"
+    }
+  ]
+}

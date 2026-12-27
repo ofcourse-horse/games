@@ -1,0 +1,92 @@
+{
+  "id": "nobody-has-exact-change",
+  "title": "Nobody has exact change",
+  "description": "Open toll booths and switch lanes before rush hour backs up the highway.",
+  "author": "bengreenier",
+  "sdk": 1,
+  "version": "1.0.0",
+  "capabilities": [
+    "storage",
+    "stamps",
+    "share",
+    "haptics"
+  ],
+  "stamps": [
+    {
+      "id": "day5",
+      "title": "Regular"
+    },
+    {
+      "id": "day10",
+      "title": "Lifer"
+    },
+    {
+      "id": "day15",
+      "title": "Toll legend"
+    },
+    {
+      "id": "cars100",
+      "title": "Busy day"
+    },
+    {
+      "id": "nine",
+      "title": "Wall to wall"
+    },
+    {
+      "id": "change",
+      "title": "Keep the change"
+    },
+    {
+      "id": "geese",
+      "title": "Goose whisperer"
+    },
+    {
+      "id": "express",
+      "title": "Fast lane"
+    },
+    {
+      "id": "calm",
+      "title": "Smooth sailing"
+    },
+    {
+      "id": "trucks",
+      "title": "Big rigs"
+    },
+    {
+      "id": "free",
+      "title": "Hands free"
+    },
+    {
+      "id": "rich",
+      "title": "Jackpot"
+    },
+    {
+      "id": "thrift",
+      "title": "Penny pincher"
+    },
+    {
+      "id": "zone",
+      "title": "In the zone"
+    },
+    {
+      "id": "goals",
+      "title": "Go-getter"
+    },
+    {
+      "id": "pro",
+      "title": "Old hand"
+    },
+    {
+      "id": "daily",
+      "title": "Commuter"
+    },
+    {
+      "id": "daily3",
+      "title": "Season pass"
+    },
+    {
+      "id": "all",
+      "title": "Complete set"
+    }
+  ]
+}
