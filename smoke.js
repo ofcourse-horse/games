@@ -64,25 +64,46 @@ try {
       }),
       "SecurityError",
     );
+
+    const prefix = "horse:v1:" + g.id;
     await frame.evaluate(async () => {
       const h = await horse.ready();
       h.storage.smoke = "ok";
-      h.unlock("unknown");
+      h.unlock("invalid stamp id");
     });
-    await page.waitForFunction(
-      (id) =>
-        JSON.parse(localStorage.getItem("horse:v1:" + id + ":save"))?.smoke ===
-        "ok",
-      g.id,
-      { timeout: 3000 },
+    if (g.capabilities.includes("storage")) {
+      await page.waitForFunction(
+        (key) => JSON.parse(localStorage.getItem(key))?.smoke === "ok",
+        prefix + ":save",
+        { timeout: 3000 },
+      );
+    } else {
+      await page.waitForTimeout(100);
+      assert.equal(
+        await page.evaluate(
+          (key) => localStorage.getItem(key),
+          prefix + ":save",
+        ),
+        null,
+      );
+    }
+    const stampsKey = prefix + ":stamps";
+    const earned = await page.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key)) || [],
+      stampsKey,
     );
-    assert.equal(
-      await page.evaluate(
-        (id) => localStorage.getItem("horse:v1:" + id + ":stamps"),
-        g.id,
-      ),
-      null,
-    );
+    assert(!earned.includes("invalid stamp id"));
+    if (g.capabilities.includes("stamps") && g.stamps.length) {
+      await frame.evaluate(
+        async (id) => (await horse.ready()).unlock(id),
+        g.stamps[0].id,
+      );
+      await page.waitForFunction(
+        ([key, id]) => JSON.parse(localStorage.getItem(key))?.includes(id),
+        [stampsKey, g.stamps[0].id],
+        { timeout: 3000 },
+      );
+    }
     assert.equal(errors.length, 0);
     await page.close();
   }
