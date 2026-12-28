@@ -72,7 +72,8 @@ function endDay(day, perfect) {
 }
 ```
 
-Keep the game's own copy of earned stamps if it shows them in-game. The host's list
+This snippet saves `earned` with `horse.storage`, so it needs the `storage` capability
+as well as `stamps`. Keep the game's own copy of earned stamps if it shows them in-game. The host's list
 isn't readable from inside the frame. Add `"stamps"` to `capabilities` and check with the
 `playtest-game` skill. The host log shows `stamps […]` and `finishDay n`. `pnpm test`
 also unlocks the first declared stamp to check it is accepted.

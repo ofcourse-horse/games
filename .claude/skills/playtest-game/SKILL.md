@@ -39,7 +39,9 @@ frame, which has no storage). `playwright` is already a dev dependency. Import
 ## 2. Things to try by hand in `pnpm dev <id>`
 
 - Reload mid-run. Does the game resume from the save, or start cleanly?
-- Pause, wait, then resume. Do the loop, timers and audio stop and restart without a jump?
+- Press Pause, then switch to another tab and back. Hiding the page sends `pause` and
+  showing it sends `resume`, and the workshop has no Resume button. Do the loop, timers
+  and audio stop and restart without a jump?
 - Inspect save. Is it small, versioned JSON, and not rewritten every frame?
 - Toggle phone width while playing, and rotate if testing on a device.
 - Turn on reduced motion in the OS or DevTools rendering panel.

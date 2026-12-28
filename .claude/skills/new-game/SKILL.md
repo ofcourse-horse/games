@@ -61,12 +61,10 @@ Rules and limits are in the `horse-sdk` skill.
 
 ## 5. Run it
 
-Check that the workshop port is free first, since other sessions may share this machine:
-
-    netstat -ano | grep ":4322 "      # Git Bash; empty means free
     pnpm dev <id>
 
 Open the printed `http://127.0.0.1:4322/?game=<id>`. It rebuilds and reloads on save.
+If it fails with `EADDRINUSE`, another process (maybe another dev server) holds port 4322.
 "Phone / desktop" toggles a 390 px frame, "Pause" sends `pause`, and "Inspect save" prints the
 stored JSON. Stop the dev server when you are done. Only stop the one you started.
 
