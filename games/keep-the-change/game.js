@@ -2,7 +2,7 @@
 // This file is the body of async (horse) => { ... }.
 const $ = (id) => document.getElementById(id);
 const cv = $("c");
-const K = cv.getContext("2d");
+let K = cv.getContext("2d");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const darkQ = matchMedia("(prefers-color-scheme: dark)");
 const FONT = 'ui-rounded,"SF Pro Rounded",Rubik,system-ui,sans-serif';
@@ -35,44 +35,49 @@ S = {
   fares: S.fares | 0,
   best: S.best | 0,
   earned: Array.isArray(S.earned) ? S.earned : [],
-  dates: Array.isArray(S.dates) ? S.dates : [],
   found: Array.isArray(S.found) ? S.found : [],
   sound: S.sound !== false,
+  vib: S.vib !== false,
   seen: S.seen | 0,
+  look: typeof S.look === "string" ? S.look : "day",
+  dev: S.dev === true,
+  dv: S.dv && typeof S.dv === "object" ? S.dv : null,
+  daily: S.daily && typeof S.daily === "object" ? S.daily : {},
 };
 function persist() {
   horse.storage.save = JSON.stringify(S);
 }
 
 const STAMPS = {
-  first: "First fare",
-  tips10: "Keep the change",
-  carsick: "Smooth operator",
-  shortcuts: "Local knowledge",
-  otherport: "The other airport",
-  floorit: "Joyride",
-  scenic: "Scenic route",
-  river: "Over the river",
-  airport: "Cleared for takeoff",
-  buzzer: "Buzzer beater",
-  clean: "No dents",
-  double: "Big night",
-  day5: "Regular",
-  day10: "Veteran",
-  day15: "Cab legend",
-  fares100: "Hundred fares",
-  daily3: "Commuter",
-  all: "Complete set",
+  first: ["First fare", "Drop off your first passenger", "cab"],
+  tips10: ["Keep the change", "Ten full tips in a row in one shift", "coins"],
+  carsick: ["Smooth operator", "Get a queasy passenger there for a full tip", "sick"],
+  shortcuts: ["Local knowledge", "Use all five shortcuts in one shift", "path"],
+  otherport: ["The other airport", "Get a traveller to the other airport on time", "plane"],
+  floorit: ["Joyride", "Drift a thrill-seeker there for a full tip", "drift"],
+  scenic: ["Scenic route", "Show a sightseer the water and the trees", "tree"],
+  river: ["Over the river", "Drive a fare on the waterfront", "bridge"],
+  airport: ["Cleared for takeoff", "Drive a fare to or from the airport", "plane"],
+  buzzer: ["Buzzer beater", "Drop off with under two seconds left", "clock"],
+  clean: ["No dents", "Six fares or more without a scratch", "shine"],
+  double: ["Big night", "Earn double the shift goal", "two"],
+  day5: ["Regular", "Finish day 5", "n5"],
+  day10: ["Veteran", "Finish day 10", "n10"],
+  day15: ["Cab legend", "Finish day 15", "n15"],
+  fares100: ["Hundred fares", "Drive 100 passengers", "n100"],
+  daily: ["Today’s special", "Make the goal on a daily shift", "cal"],
+  daily3: ["Commuter", "Drive the daily shift 3 days in a row", "cal3"],
+  all: ["Complete set", "Earn every other stamp", "star"],
 };
 const earned = new Set(S.earned.filter((k) => STAMPS[k]));
 let newStamps = [];
 function award(id, why) {
-  if (earned.has(id) || !STAMPS[id]) return;
+  if (G.dev || earned.has(id) || !STAMPS[id]) return;
   earned.add(id);
   S.earned = [...earned];
   horse.unlock(id);
   newStamps.push(id);
-  toast(`Stamp: ${STAMPS[id]}. ${why}`, 3200);
+  note(`New stamp: ${STAMPS[id][0]}`, why, "st", 3200);
   tone(880, 0.12, "triangle", 0.12);
   tone(1320, 0.18, "triangle", 0.12, 0.1);
   if (id !== "all" && Object.keys(STAMPS).every((k) => k === "all" || earned.has(k)))
@@ -268,7 +273,7 @@ rect(60, 2, 62, 37, RUNWAY);
 }
 
 const distOf = (x) => (x <= 25 ? 0 : x <= 44 ? 1 : 2);
-const unlocked = () => (G.day >= 7 ? 3 : G.day >= 4 ? 2 : 1);
+const unlocked = () => (G.daily || G.cityAll ? 3 : G.day >= 7 ? 3 : G.day >= 4 ? 2 : 1);
 const gateOpen = (i) => GD[i] < unlocked();
 
 // Lanes drive on the right: southbound in a road's west column, eastbound in its south row.
@@ -381,6 +386,12 @@ const BIGSIGNS = [
 // =====================================================================
 const G = {
   mode: "menu", // menu | drive | paused | over
+  daily: null,
+  dev: false,
+  cityAll: false,
+  endless: false,
+  tiers: [0, 0, 0, 0],
+  result: null,
   day: S.day,
   clock: 60,
   cash: 0,
@@ -405,7 +416,11 @@ const G = {
   hint: 0,
 };
 const car = { x: 4.5 * T, y: 2 * T, h: 0, vx: 0, vy: 0, yaw: 0, drift: false, vl: 0 };
-const cam = { x: car.x, y: car.y, sc: 1 };
+const cam = { x: car.x, y: car.y, sc: 1, base: 1, z: 1 };
+function zoom(f) {
+  cam.z = f ? clamp(cam.z * f, 0.6, 1.8) : 1;
+  cam.sc = cam.base * cam.z;
+}
 let parade = null;
 const trucks = [];
 const ai = [];
@@ -434,7 +449,7 @@ function bridgeStep(dt) {
   if (BRG.s === "down" && BRG.t <= 0) {
     BRG.s = "warn";
     BRG.t = 3.5;
-    if (G.mode === "drive" && unlocked() >= 2 && Math.hypot(car.x - 28 * T, car.y - 23 * T) < 14 * T) toast("The drawbridge is going up!");
+    if (G.mode === "drive" && unlocked() >= 2 && Math.hypot(car.x - 28 * T, car.y - 23 * T) < 14 * T) note("The drawbridge is going up", "Boats are coming through. Find another way across for a bit.", "bad");
   } else if (BRG.s === "warn" && BRG.t <= 0) {
     const busy = onBridge(car.x, car.y, 14) || ai.some((a) => onBridge(a.x, a.y, 4));
     if (busy) BRG.t = 0.4;
@@ -448,7 +463,7 @@ function bridgeStep(dt) {
     BRG.boat += dt * 4.2;
     if (BRG.t <= 0) {
       BRG.s = "down";
-      BRG.t = rnd(24, 34);
+      BRG.t = tw() === "boats" ? rnd(7, 11) : rnd(24, 34);
     }
   }
   if (BRG.s === "down" && BRG.lift < 0.15 && BRG.wasClosed) {
@@ -527,10 +542,10 @@ const QUIRK = {
 };
 function quirkPool() {
   const p = ["norm", "norm", "norm", "rush"];
-  if (G.day >= 2) p.push("sick");
-  if (G.day >= 3) p.push("speed");
-  if (G.day >= 4) p.push("scenic");
-  if (G.day >= 7) p.push("swap", "swap");
+  if (lvl() >= 2) p.push("sick");
+  if (lvl() >= 3) p.push("speed");
+  if (lvl() >= 4) p.push("scenic");
+  if (lvl() >= 7) p.push("swap", "swap");
   return p;
 }
 const unlockedLM = () => LM.filter((l) => l.d < unlocked());
@@ -590,10 +605,14 @@ function startRide(w) {
     else q = "norm";
   }
   if (q === "scenic" && unlocked() < 2) q = "norm";
+  if (tw() === "airport" && q !== "swap" && Math.random() < 0.5) {
+    const airs = pool.filter((l) => l.air);
+    if (airs.length) pool = airs;
+  }
   if (!pool.length) pool = unlockedLM().filter((l) => l !== w.lm && !closed(l));
   const dest = pick(pool);
   const tiles = Math.max(4, D[ix(dest.x, dest.y)]);
-  const eta = (3 + tiles / 4.2) * QUIRK[q].eta;
+  const eta = (3 + tiles / 4.2) * QUIRK[q].eta * (tw() === "tips" ? 0.85 : 1);
   G.ride = {
     who: w.name,
     q,
@@ -615,8 +634,8 @@ function startRide(w) {
   G.waiting.splice(G.waiting.indexOf(w), 1);
   G.nextFare = 1.5;
   sfx.pickup();
-  if (G.day === 1 && G.fares === 0) toast("Follow the dots. The faster you get there, the bigger the tip.", 3600);
-  if (q === "swap") toast(`${w.name}: “${G.ride.say}”`);
+  if (G.day === 1 && G.fares === 0 && !G.daily) note("Now follow the dots", "The faster you get there, the bigger the tip.", "cab", 3600);
+  if (q === "swap") note(`${w.name} hops in`, `“${G.ride.say}”`, "cab");
 }
 
 function swapDest() {
@@ -635,7 +654,7 @@ function swapDest() {
   r.eta = r.t + (3 + more / 4.2) * 1.15;
   r.say = "Wait, I said the OTHER airport!";
   sfx.huh();
-  toast(`${r.who}: “Wait, I said the OTHER airport!”`, 2800);
+  note("“Wait, I said the OTHER airport!”", `${r.who} changed their mind. Now it’s ${dest.n}.`, "bad", 3200);
   addPop(car.x, car.y - 30, "?!", "#d14f8c");
 }
 
@@ -665,6 +684,7 @@ function finishRide() {
   const fare = Math.round(3 + r.tiles * 0.36);
   let tip = [0, Math.ceil(fare * 0.1), Math.ceil(fare * 0.3), Math.ceil(fare * 0.5) + 2][tier] + bonus;
   if (r.q === "rush") tip = Math.round(tip * 1.6);
+  if (tw() === "tips") tip = Math.round(tip * 1.5);
   tip = Math.max(0, tip - r.dents);
   if (r.dents) notes.push(`${r.dents} dent${r.dents > 1 ? "s" : ""}`);
   const pay = fare + tip;
@@ -673,7 +693,8 @@ function finishRide() {
   G.cash += pay;
   G.clock += secs;
   G.fares++;
-  S.fares++;
+  G.tiers[tier]++;
+  if (!G.dev) S.fares++;
   if (tier === 3) {
     G.full++;
     G.streak++;
@@ -683,9 +704,9 @@ function finishRide() {
   addPop(car.x, car.y - 34, `+$${pay}`, "#f4b41a", 1.4);
   addPop(car.x, car.y - 58, line, tier === 3 ? "#ffffff" : "#ffe7b0", 1.6);
   addPop(car.x + 30, car.y - 12, `+${secs}s`, "#9ef0c9", 1.2);
-  if (notes.length) toast(`${r.who}: ${notes.join(", ")}.`, 2000);
+  if (notes.length) note(`${r.who}: ${notes.join(", ")}`, "", "tip", 2000);
   sfx.cash(tier);
-  if (tier === 3) horse.vibrate(15);
+  if (tier === 3) buzz(15);
   pumpEl("cash");
   // stamps
   award("first", "You delivered your first passenger.");
@@ -699,7 +720,7 @@ function finishRide() {
   if (buzzer) award("buzzer", "You dropped off with the clock nearly out.");
   if (S.fares >= 100) award("fares100", "A hundred fares delivered.");
   G.ride = null;
-  persist();
+  if (!G.dev) persist();
 }
 
 // =====================================================================
@@ -732,8 +753,11 @@ function spawnAI(offscreen) {
     return;
   }
 }
+function aiWant() {
+  return Math.round((12 + 7 * (unlocked() - 1)) * (tw() === "rush" ? 1.8 : 1));
+}
 function aiStep(dt) {
-  const want = 12 + 7 * (unlocked() - 1);
+  const want = aiWant();
   if (ai.length < want && Math.random() < dt * 4) spawnAI(true);
   for (let k = ai.length - 1; k >= 0; k--) {
     const a = ai[k];
@@ -817,12 +841,12 @@ function spawnTruck() {
   }
 }
 function truckStep(dt) {
-  const want = G.day >= 2 ? Math.min(4, 1 + Math.floor(G.day / 3)) : 0;
+  const want = tw() === "trucks" ? 9 : lvl() >= 2 ? Math.min(4, 1 + Math.floor(lvl() / 3)) : 0;
   if (G.mode === "drive") {
     G.nextTruck -= dt;
     if (G.nextTruck <= 0 && trucks.length < want) {
       spawnTruck();
-      G.nextTruck = rnd(6, 12);
+      G.nextTruck = tw() === "trucks" ? rnd(1.5, 3) : rnd(6, 12);
     }
   }
   for (let k = trucks.length - 1; k >= 0; k--) {
@@ -851,11 +875,11 @@ function paradeStep(dt) {
     if (parade.t <= 0) {
       parade = null;
       G.dyn++;
-      G.nextParade = rnd(45, 70);
+      G.nextParade = tw() === "parade" ? rnd(3, 6) : rnd(45, 70);
     }
     return;
   }
-  if (G.mode !== "drive" || G.day < 3) return;
+  if (G.mode !== "drive" || lvl() < 3) return;
   G.nextParade -= dt;
   if (G.nextParade > 0) return;
   const cx = Math.floor(car.x / T);
@@ -878,7 +902,7 @@ function paradeStep(dt) {
   parade = { idx, t: 24, pos: 0, p };
   for (const a of ai) if (PAR[ix(Math.floor(a.x / T), Math.floor(a.y / T))] === idx + 1) a.dying = true;
   G.dyn++;
-  toast(`Parade on ${p.name}! The road is closed for a bit.`, 2600);
+  note(`Parade on ${p.name}`, "The road is closed for a bit. The dotted route goes around it.", "bad", 3000);
   sfx.bell();
 }
 
@@ -904,6 +928,9 @@ addEventListener("keydown", (e) => {
     else if (G.mode === "paused") resumeGame();
     return;
   }
+  if (k === "+" || k === "=") return zoom(1.25);
+  if (k === "-" || k === "_") return zoom(0.8);
+  if (k === "0") return zoom(0);
   keys.add(k);
   hold.mode = false;
   if (G.mode === "drive") startEngine();
@@ -1022,7 +1049,7 @@ function bump(v) {
   }
   if (!calm) G.shake = Math.min(10, v / 30);
   sfx.thud();
-  horse.vibrate(25);
+  buzz(25);
 }
 function physics(dt) {
   const c = car;
@@ -1046,7 +1073,8 @@ function physics(dt) {
   if (sf < 1) vf *= Math.exp(-0.8 * dt);
   const hb = ctl.hb && Math.abs(vf) > 50;
   if (hb) vf *= Math.exp(-0.7 * dt);
-  vl *= Math.exp(-(hb ? 1.7 : 13) * dt);
+  const wet = tw() === "rain";
+  vl *= Math.exp(-(hb ? (wet ? 1.2 : 1.7) : wet ? 6 : 13) * dt);
   c.vx = cs * vf - sn * vl;
   c.vy = sn * vf + cs * vl;
   const turn = clamp(Math.abs(vf) / 150, 0, 1) * (vf >= 0 ? 1 : -1);
@@ -1134,11 +1162,11 @@ function rideStep(dt) {
     if (shortRun[sc] > 3.2 * T && !G.used.has(sc)) {
       G.used.add(sc);
       const fresh = !S.found.includes(sc);
-      if (fresh) {
+      if (fresh && !G.dev) {
         S.found.push(sc);
         persist();
       }
-      toast(`${fresh ? "Found a shortcut" : "Shortcut"}: ${SHORTCUTS[sc]}`, 1800);
+      note(fresh ? "You found a shortcut" : "Shortcut", SHORTCUTS[sc], "good", 1800);
       const avail = [1, 2, 3, 4, 5].filter((k) => SC_DIST[k] < unlocked());
       if (avail.length === 5 && avail.every((k) => G.used.has(k))) award("shortcuts", "You used every shortcut in one shift.");
     }
@@ -1198,7 +1226,7 @@ function rideStep(dt) {
     } else r.b = Math.max(0, r.b - dt);
   }
   // the clock
-  G.clock -= dt;
+  if (!G.endless) G.clock -= dt;
   if (G.clock <= 5.2 && Math.ceil(G.clock) !== G.tick && G.clock > 0) {
     G.tick = Math.ceil(G.clock);
     sfx.tick();
@@ -1206,17 +1234,53 @@ function rideStep(dt) {
   if (G.clock <= 0) endShift();
   if (G.day === 1 && G.fares === 0 && !G.ride && G.hint === 0 && G.shiftT > 1) {
     G.hint = 1;
-    toast("Drive up to someone waving and stop next to them.", 3600);
+    note("Look for someone waving", "Follow the dotted line to the nearest one and stop beside them.", "cab", 3600);
   }
 }
 
-function startShift() {
+// =====================================================================
+// Shifts: the campaign, the daily shift and developer test runs
+// =====================================================================
+const pad2 = (n) => String(n).padStart(2, "0");
+function today(o = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + o);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+const TWISTS = {
+  parade: ["Parade day", "Parades close one street after another all shift.", "parade"],
+  airport: ["Airport rush", "Half your passengers have a plane to catch.", "plane"],
+  tips: ["Big tippers", "Tips are half again bigger, but nobody is patient.", "coins"],
+  rush: ["Rush hour", "Twice the traffic, and ten more seconds on the clock.", "traffic"],
+  boats: ["Boat show", "The drawbridge goes up far more often.", "boat"],
+  rain: ["Rainy day", "The roads are slick. Every corner slides.", "rain"],
+  trucks: ["Delivery day", "Double-parked trucks on every other block.", "truck"],
+};
+const TW_KEYS = Object.keys(TWISTS);
+function twistOf(date) {
+  let h = 7;
+  for (const c of date) h = (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0;
+  return TW_KEYS[hash(h & 0xffff, h >>> 16) % TW_KEYS.length];
+}
+const DAILY_GOAL = 130;
+const tw = () => (G.daily ? twistOf(G.daily) : null);
+const lvl = () => (G.daily ? 8 : G.day);
+const dv = Object.assign({ day: 5, endless: false, city: false }, S.dv || {});
+
+function startShift(opts = {}) {
+  G.daily = opts.daily || null;
+  G.dev = !!opts.dev;
+  G.day = G.dev ? dv.day : S.day;
+  G.cityAll = G.dev && dv.city;
+  G.endless = G.dev && dv.endless;
   G.mode = "drive";
-  G.goal = goalFor(G.day);
-  G.clock = 60;
+  page = null;
+  G.goal = G.daily ? DAILY_GOAL : goalFor(G.day);
+  G.clock = 60 + (tw() === "rush" ? 10 : 0);
   G.cash = 0;
   G.fares = 0;
   G.full = 0;
+  G.tiers = [0, 0, 0, 0];
   G.streak = 0;
   G.bestStreak = 0;
   G.dents = 0;
@@ -1228,9 +1292,12 @@ function startShift() {
   G.tick = 0;
   G.nextFare = 0;
   G.nextTruck = 6;
-  G.nextParade = rnd(25, 40);
+  G.nextParade = tw() === "parade" ? 4 : rnd(25, 40);
+  G.result = null;
   shortRun = {};
   newStamps = [];
+  noteQ.length = 0;
+  noteT = 0;
   parade = null;
   for (const t of trucks) TRK[ix(t.tx, t.ty)] = 0;
   trucks.length = 0;
@@ -1239,166 +1306,745 @@ function startShift() {
   cam.x = car.x;
   cam.y = car.y;
   skids.length = 0;
-  for (let i = 0; i < 12 + 7 * (unlocked() - 1); i++) spawnAI(false);
+  for (let i = 0; i < aiWant(); i++) spawnAI(false);
   for (let i = 0; i < 3; i++) spawnFare();
   G.dyn++;
-  hideMenu();
   clearInput();
   audio();
   startEngine();
-  if (G.day === 4 && S.seen < 4) {
+  show();
+  if (G.dev) note("Test run", "Nothing here touches your save, stamps or days.", "tip");
+  else if (G.daily) note(`Today: ${TWISTS[tw()][0]}`, TWISTS[tw()][1], "cab", 4200);
+  else if (G.day === 4 && S.seen < 4) {
     S.seen = 4;
     persist();
-    toast("The bridges are open! Fares from the waterfront tonight.", 3600);
+    note("The bridges are open", "Fares from the waterfront tonight. Watch the drawbridge.", "good", 4200);
   } else if (G.day === 7 && S.seen < 7) {
     S.seen = 7;
     persist();
-    toast("The airport loop is open. Watch out for travellers who change their minds.", 3800);
-  }
+    note("The airport loop is open", "Some travellers change their minds about which airport.", "good", 4200);
+  } else if (G.day === 1 && S.fares === 0) note("Your shift starts now", "Drive up to someone waving and stop next to them.", "cab", 4200);
 }
 
 function endShift() {
   G.clock = 0;
-  G.mode = "over";
   if (G.ride) G.ride = null;
   clearInput();
-  if (engine) engine.g.gain.setTargetAtTime(0, AC.currentTime, 0.1);
+  if (engine && AC) engine.g.gain.setTargetAtTime(0, AC.currentTime, 0.1);
   const ok = G.cash >= G.goal;
   const day = G.day;
-  S.best = Math.max(S.best, G.cash);
-  if (ok) {
-    horse.finishDay(day);
-    const today = new Date();
-    const ds = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    if (!S.dates.includes(ds)) S.dates = [...S.dates, ds].slice(-10);
-    G.day = S.day = day + 1;
-    if (day >= 5) award("day5", "Five shifts done.");
-    if (day >= 10) award("day10", "Ten shifts done.");
-    if (day >= 15) award("day15", "Fifteen shifts done.");
-    if (S.dates.length >= 3) award("daily3", "You drove on three different days.");
+  let rec = false;
+  if (!G.dev) {
+    clearRun();
+    if (G.daily) {
+      const d = S.daily.date === G.daily ? S.daily : { date: G.daily, best: 0, streak: S.daily.streak || 0, last: S.daily.last };
+      rec = G.cash > d.best;
+      d.best = Math.max(d.best, G.cash);
+      if (d.last !== G.daily) d.streak = d.last === today(-1) ? (d.streak || 0) + 1 : 1;
+      d.last = G.daily;
+      S.daily = d;
+      if (ok) award("daily", "You made the goal on a daily shift.");
+      if (d.streak >= 3) award("daily3", "Three daily shifts in a row.");
+    } else {
+      rec = G.cash > S.best && S.best > 0;
+      S.best = Math.max(S.best, G.cash);
+      if (ok) {
+        horse.finishDay(day);
+        G.day = S.day = day + 1;
+        if (day >= 5) award("day5", "Five shifts done.");
+        if (day >= 10) award("day10", "Ten shifts done.");
+        if (day >= 15) award("day15", "Fifteen shifts done.");
+      }
+    }
+    if (G.fares >= 6 && G.dents === 0) award("clean", "A whole shift without a scratch.");
+    if (G.cash >= G.goal * 2) award("double", "You earned double the goal.");
+    persist();
   }
-  if (G.fares >= 6 && G.dents === 0) award("clean", "A whole shift without a scratch.");
-  if (G.cash >= G.goal * 2) award("double", "You earned double the goal.");
-  persist();
+  G.result = { ok, day, rec };
+  G.mode = "over";
+  page = null;
   tone(ok ? 523 : 392, 0.2, "triangle", 0.12);
   tone(ok ? 784 : 330, 0.3, "triangle", 0.12, 0.18);
-  showSummary(ok, day);
+  show();
+}
+
+// A shift in progress is saved when the game pauses or closes, so it can carry on later.
+function packRun() {
+  if (G.dev || (G.mode !== "drive" && G.mode !== "paused")) return null;
+  const r = G.ride;
+  return {
+    v: 1,
+    day: G.day,
+    daily: G.daily,
+    clock: G.clock,
+    cash: G.cash,
+    goal: G.goal,
+    fares: G.fares,
+    full: G.full,
+    tiers: G.tiers,
+    streak: G.streak,
+    bestStreak: G.bestStreak,
+    dents: G.dents,
+    used: [...G.used],
+    shiftT: G.shiftT,
+    stamps: newStamps,
+    car: { x: car.x, y: car.y, h: car.h },
+    ride: r && { ...r, dest: LM.indexOf(r.dest), from: { tx: r.from.tx, ty: r.from.ty } },
+    waiting: G.waiting.filter((w) => w.life > 0).map((w) => ({ tx: w.tx, ty: w.ty, side: w.side, lm: LM.indexOf(w.lm), q: w.q, name: w.name, life: w.life })),
+  };
+}
+function saveRun() {
+  const r = packRun();
+  if (r) horse.storage.run = JSON.stringify(r);
+}
+function clearRun() {
+  if (horse.storage.run !== undefined) horse.storage.removeItem("run");
+}
+function savedRun() {
+  try {
+    const r = JSON.parse(horse.storage.run || "null");
+    if (!r || r.v !== 1) return null;
+    if (r.daily ? r.daily !== today() : r.day !== S.day) return null;
+    return r;
+  } catch {
+    return null;
+  }
+}
+function restoreRun(r) {
+  startShift({ daily: r.daily });
+  for (const k of ["clock", "cash", "goal", "fares", "full", "tiers", "streak", "bestStreak", "dents", "shiftT"]) if (r[k] !== undefined) G[k] = r[k];
+  G.used = new Set(r.used || []);
+  newStamps = r.stamps || [];
+  Object.assign(car, { x: r.car.x, y: r.car.y, h: r.car.h, vx: 0, vy: 0 });
+  cam.x = car.x;
+  cam.y = car.y;
+  G.waiting = (r.waiting || []).map((w) => ({ ...w, x: (w.tx + 0.5) * T, y: (w.ty + 0.5) * T, lm: LM[w.lm] || null, b: 0, ph: Math.random() * 6, fade: 0 }));
+  if (r.ride && LM[r.ride.dest]) G.ride = { ...r.ride, dest: LM[r.ride.dest], b: 0 };
+  noteQ.length = 0;
+  G.dyn++;
+  G.mode = "paused";
+  if (engine && AC) engine.g.gain.setTargetAtTime(0, AC.currentTime, 0.05);
+  show();
 }
 
 // =====================================================================
-// Menus
+// Icons
 // =====================================================================
-function hideMenu() {
-  $("menu").classList.add("off");
+const I = {
+  go: '<svg viewBox="0 0 9 16"><path d="M1.5 1.5 7.5 8l-6 6.5"/></svg>',
+  tick: '<svg viewBox="0 0 18 16" style="width:18px;color:var(--ok);stroke-width:2.8"><path d="m2 8.5 4.5 4.5L16 3"/></svg>',
+  share: '<svg viewBox="0 0 24 24"><path d="M12 3.5v11M8 7.5l4-4 4 4M8.5 10.5H6v10h12v-10h-2.5"/></svg>',
+  star: '<svg viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z"/></svg>',
+  snd: '<svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5zM17 9a4.5 4.5 0 0 1 0 6"/></svg>',
+  vib: '<svg viewBox="0 0 24 24"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6"/></svg>',
+  help: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.3a2.4 2.4 0 1 1 3.4 2.2c-.7.4-1.1.9-1.1 1.7M12 16.5v.2"/></svg>',
+  look: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg>',
+  dev: '<svg viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4.5l-4 15"/></svg>',
+  cab: '<svg viewBox="0 0 24 24"><path d="M5 16.5h14v-4l-2-4.5H7l-2 4.5zM9.5 8V5.5h5V8M7.5 19.5v-3M16.5 19.5v-3M5 12.5h14"/></svg>',
+  pin: '<svg viewBox="0 0 24 24"><path d="M12 21s6.5-6 6.5-11a6.5 6.5 0 0 0-13 0c0 5 6.5 11 6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
+  time: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2c-.5-.9-1.5-1.4-2.5-1.4-1.4 0-2.5.8-2.5 2s1 1.7 2.5 2.1 2.5.9 2.5 2.1-1.1 2-2.5 2c-1.1 0-2.1-.5-2.6-1.4M12 6.2v1.6M12 16.2v1.6"/></svg>',
+  face: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M9 10v.2M15 10v.2M8.5 15c2-1.5 5-1.5 7 0"/></svg>',
+  road: '<svg viewBox="0 0 24 24"><path d="M7 20 10 4M17 20 14 4M12 6v2.5M12 11v2.5M12 16v2.5"/></svg>',
+  cone: '<svg viewBox="0 0 24 24"><path d="M9.5 4h5l4 15h-13zM7.8 11h8.4M6.5 15.5h11M4 19.5h16"/></svg>',
+  bell: '<svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2.2 2.2 0 0 0 4 0"/></svg>',
+};
+const ico = (c, k) => `<span class="ico" style="background:${c};flex:none">${I[k]}</span>`;
+const NOTE_ICON = { st: "star", tip: "bell", good: "tick", cab: "cab", bad: "cone" };
+
+const ICON = {
+  cab() {
+    drawCar(0, 4, -0.5, "#f4b41a", 74, 38, { taxi: true, lit: true });
+  },
+  coins() {
+    coinStack(-16, 26, 3);
+    coinStack(16, 30, 2);
+  },
+  two() {
+    coinStack(-20, 30, 4);
+    coinStack(20, 30, 4);
+  },
+  sick() {
+    disc(0, 0, 34, "#8fd19e");
+    disc(-12, -8, 5, "#27222f");
+    disc(12, -8, 5, "#27222f");
+    K.strokeStyle = "#27222f";
+    K.lineWidth = 5;
+    K.lineCap = "round";
+    K.beginPath();
+    K.moveTo(-14, 16);
+    K.quadraticCurveTo(-7, 8, 0, 16);
+    K.quadraticCurveTo(7, 24, 14, 16);
+    K.stroke();
+  },
+  path() {
+    disc(0, 0, 44, COL.grass);
+    K.strokeStyle = COL.path;
+    K.lineWidth = 22;
+    K.lineCap = "round";
+    K.beginPath();
+    K.moveTo(-38, -26);
+    K.lineTo(38, 26);
+    K.stroke();
+    disc(18, -20, 12, "#4f9a4a");
+    disc(-18, 22, 10, "#4f9a4a");
+  },
+  plane() {
+    K.fillStyle = "#4e6d8c";
+    K.beginPath();
+    K.moveTo(40, 0);
+    K.lineTo(28, -6);
+    K.lineTo(-30, -6);
+    K.lineTo(-40, 0);
+    K.lineTo(-30, 6);
+    K.lineTo(28, 6);
+    K.closePath();
+    K.fill();
+    K.beginPath();
+    K.moveTo(6, -4);
+    K.lineTo(-10, -38);
+    K.lineTo(-18, -38);
+    K.lineTo(-8, -4);
+    K.moveTo(6, 4);
+    K.lineTo(-10, 38);
+    K.lineTo(-18, 38);
+    K.lineTo(-8, 4);
+    K.moveTo(-26, -4);
+    K.lineTo(-36, -18);
+    K.lineTo(-40, -18);
+    K.lineTo(-34, 0);
+    K.lineTo(-40, 18);
+    K.lineTo(-36, 18);
+    K.lineTo(-26, 4);
+    K.fill();
+  },
+  drift() {
+    K.strokeStyle = "#27222f55";
+    K.lineWidth = 5;
+    for (const o of [-9, 9]) {
+      K.beginPath();
+      K.arc(-30, 34, 46 + o, -1.5, -0.3);
+      K.stroke();
+    }
+    drawCar(10, -6, 0.9, "#f4b41a", 62, 32, { taxi: true, lit: true });
+  },
+  tree() {
+    K.fillStyle = COL.water;
+    rr(-44, 8, 88, 30, 10);
+    K.fill();
+    disc(-8, -10, 26, "#4f9a4a");
+    disc(-16, -18, 12, "#67b25d");
+    disc(22, 2, 14, "#4f9a4a");
+  },
+  bridge() {
+    K.fillStyle = COL.water;
+    K.fillRect(-20, -44, 40, 88);
+    K.fillStyle = COL.road;
+    K.fillRect(-44, -16, 88, 32);
+    K.fillStyle = COL.line;
+    for (let x = -40; x < 40; x += 20) K.fillRect(x, -2, 12, 4);
+    K.fillStyle = "#c9c2b4";
+    K.fillRect(-20, -18, 40, 4);
+    K.fillRect(-20, 14, 40, 4);
+  },
+  clock() {
+    disc(0, 0, 36, "#fffdf7");
+    K.strokeStyle = "#e8572e";
+    K.lineWidth = 7;
+    K.beginPath();
+    K.arc(0, 0, 36, 0, Math.PI * 2);
+    K.stroke();
+    K.strokeStyle = "#27222f";
+    K.lineWidth = 6;
+    K.lineCap = "round";
+    K.beginPath();
+    K.moveTo(0, 0);
+    K.lineTo(0, -24);
+    K.moveTo(0, 0);
+    K.lineTo(14, 8);
+    K.stroke();
+  },
+  shine() {
+    drawCar(0, 6, 0, "#f4b41a", 70, 36, { taxi: true, lit: true });
+    for (const [x, y, r] of [[-26, -26, 9], [28, -22, 7], [6, -36, 5]]) sparkle(x, y, r);
+  },
+  n5() {
+    plate("5");
+  },
+  n10() {
+    plate("10");
+  },
+  n15() {
+    plate("15");
+  },
+  n100() {
+    plate("100");
+  },
+  cal() {
+    calendar("1");
+  },
+  cal3() {
+    calendar("3");
+  },
+  star() {
+    K.fillStyle = "#f4b41a";
+    K.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5;
+      const r = i % 2 ? 17 : 40;
+      K.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    K.closePath();
+    K.fill();
+  },
+  parade() {
+    const FL = ["#e8572e", "#7c5ad6", "#2f9fc0"];
+    FL.forEach((c, i) => {
+      K.fillStyle = c;
+      rr(-42 + i * 30, 4, 26, 20, 6);
+      K.fill();
+      disc(-29 + i * 30, -10 - (i % 2) * 8, 8, FL[(i + 1) % 3]);
+    });
+  },
+  traffic() {
+    drawCar(-14, -18, 0, "#d64545", 50, 26, {});
+    drawCar(14, 18, Math.PI, "#3b6fd4", 50, 26, {});
+  },
+  rain() {
+    disc(0, -12, 24, "#c9d4de");
+    disc(-20, -4, 16, "#c9d4de");
+    disc(20, -4, 18, "#c9d4de");
+    K.strokeStyle = "#2f9fc0";
+    K.lineWidth = 5;
+    K.lineCap = "round";
+    for (const x of [-22, -6, 10, 26]) {
+      K.beginPath();
+      K.moveTo(x, 18);
+      K.lineTo(x - 6, 34);
+      K.stroke();
+    }
+  },
+  truck() {
+    K.scale(1.9, 1.9);
+    drawTruck({ x: 0, y: 0, v: false, col: "#f1efe8" });
+  },
+  boat() {
+    K.fillStyle = COL.water;
+    rr(-44, -30, 88, 60, 14);
+    K.fill();
+    K.scale(1.2, 1.2);
+    drawBoat(0, 0, -Math.PI / 2, "#f6f2ea", true);
+  },
+};
+function disc(x, y, r, c) {
+  K.fillStyle = c;
+  K.beginPath();
+  K.arc(x, y, r, 0, Math.PI * 2);
+  K.fill();
 }
-function showMenu(html, focus) {
-  $("card").innerHTML = html;
-  $("menu").classList.remove("off");
-  for (const b of $("card").querySelectorAll("button[data-act]")) b.addEventListener("click", () => act(b.dataset.act));
-  const f = $("card").querySelector(focus || ".go");
-  if (f && navigator.userActivation?.hasBeenActive) f.focus({ preventScroll: true });
+function coinStack(x, y, n) {
+  for (let i = 0; i < n; i++) {
+    K.fillStyle = "#b5800a";
+    K.beginPath();
+    K.ellipse(x, y - i * 11 + 4, 16, 7, 0, 0, Math.PI * 2);
+    K.fill();
+    K.fillStyle = "#f4b41a";
+    K.beginPath();
+    K.ellipse(x, y - i * 11, 16, 7, 0, 0, Math.PI * 2);
+    K.fill();
+  }
 }
-function districtLine() {
-  const u = unlocked();
-  return u >= 3 ? "Downtown, the waterfront and the airport loop are open." : u === 2 ? "Downtown and the waterfront are open. The airport opens on day 7." : "Downtown only for now. The bridges open on day 4.";
+function sparkle(x, y, r) {
+  K.fillStyle = "#fffbe6";
+  K.beginPath();
+  K.moveTo(x, y - r * 2);
+  K.quadraticCurveTo(x, y, x + r * 2, y);
+  K.quadraticCurveTo(x, y, x, y + r * 2);
+  K.quadraticCurveTo(x, y, x - r * 2, y);
+  K.quadraticCurveTo(x, y, x, y - r * 2);
+  K.fill();
 }
-function controlsHelp() {
-  return touchUI
-    ? "<li>Hold anywhere and the cab drives towards your finger. Let go to brake.</li><li>Sharp turns at speed drift on their own, and the cab backs up if it gets stuck.</li>"
-    : "<li>Drive with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys, or hold the mouse where you want to go.</li><li>Hold <kbd>Space</kbd> to drift, and <kbd>P</kbd> to pause.</li>";
+function plate(t) {
+  K.fillStyle = "#fffdf7";
+  rr(-44, -26, 88, 52, 10);
+  K.fill();
+  K.strokeStyle = "#27222f";
+  K.lineWidth = 4;
+  rr(-40, -22, 80, 44, 7);
+  K.stroke();
+  K.fillStyle = "#27222f";
+  K.font = `900 ${t.length > 2 ? 30 : 36}px ${FONT}`;
+  K.textAlign = "center";
+  K.textBaseline = "middle";
+  K.fillText(t, 0, 3);
 }
-function showTitle() {
-  G.mode = "menu";
-  const first = S.fares === 0;
-  showMenu(`<h1>Keep the Change</h1>
-<h2>Day ${G.day} · Shift goal $${goalFor(G.day)}</h2>
-<ul>
-<li>Stop next to someone waving to pick them up.</li>
-<li>Follow the dots and stop at the drop-off. Get there fast and they keep the change for you.</li>
-<li>Every drop-off adds time to your shift clock. Earn the goal before it runs out.</li>
-${controlsHelp()}
-</ul>
-<p style="color:var(--soft);font-size:14px">${districtLine()} Shortcuts never show on the dotted route${S.found.length ? ` (you've found ${S.found.length} of 5)` : ""}.</p>
-<div class="row"><button class="go" data-act="start">${first ? "Start shift" : `Start day ${G.day}`}</button><button class="alt" data-act="sound">Sound: ${S.sound ? "on" : "off"}</button></div>`);
+function calendar(t) {
+  K.fillStyle = "#fffdf7";
+  rr(-34, -30, 68, 66, 10);
+  K.fill();
+  K.fillStyle = "#e8572e";
+  rr(-34, -30, 68, 20, 10);
+  K.fill();
+  K.fillRect(-34, -18, 68, 8);
+  K.fillStyle = "#27222f";
+  K.font = `900 34px ${FONT}`;
+  K.textAlign = "center";
+  K.textBaseline = "middle";
+  K.fillText(t, 0, 14);
 }
-function showPause() {
-  showMenu(`<h1>Paused</h1>
-<h2>Day ${G.day} · $${G.cash} of $${G.goal} · ${Math.ceil(G.clock)}s left</h2>
-<ul>${controlsHelp()}</ul>
-<div class="row"><button class="go" data-act="resume">Keep driving</button><button class="alt" data-act="restart">Restart shift</button><button class="alt" data-act="sound">Sound: ${S.sound ? "on" : "off"}</button></div>`);
+function iconCanvas(kind) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 132;
+  const old = K;
+  K = c.getContext("2d");
+  K.translate(66, 66);
+  try {
+    (ICON[kind] || ICON.star)();
+  } catch {}
+  K = old;
+  return c;
 }
-function showSummary(ok, day) {
-  const chips = [1, 2, 3, 4, 5]
-    .map((k) => (SC_DIST[k] < unlocked() || S.found.includes(k) ? `<span class="${G.used.has(k) ? "got" : ""}">${S.found.includes(k) ? SHORTCUTS[k] : "???"}</span>` : ""))
-    .join("");
-  const stamps = newStamps.length ? `<p><b>New stamps:</b> ${newStamps.map((k) => STAMPS[k]).join(", ")}</p>` : "";
-  showMenu(`<h1>${ok ? `Day ${day} done!` : "Shift over"}</h1>
-<h2>${ok ? `You made the $${G.goal} goal.` : `$${G.goal - G.cash} short of the $${G.goal} goal. Try the shift again.`}</h2>
-<div class="tally">
-<span>Earned</span><b class="big ${ok ? "ok" : "bad"}">$${G.cash}</b>
-<span>Fares</span><b>${G.fares}</b>
-<span>Kept the change</span><b>${G.full}</b>
-<span>Best streak</span><b>${G.bestStreak}</b>
-<span>Dents</span><b>${G.dents}</b>
-<span>Best shift ever</span><b>$${S.best}</b>
-</div>
-<p style="margin-bottom:2px">Shortcuts this shift:</p><div class="chips">${chips}</div>
-${stamps}
-<div class="row"><button class="go" data-act="start">${ok ? `Start day ${G.day}` : "Try again"}</button><button class="alt" data-act="share">Share</button></div>`);
+function fill(sel, kinds) {
+  card.querySelectorAll(sel).forEach((q, i) => q.replaceWith(Object.assign(iconCanvas(kinds[i]), { className: q.className })));
 }
+
+// =====================================================================
+// City looks (visual only)
+// =====================================================================
+const BASE_COL = {};
+const LOOKS = {
+  day: { n: "Daytime", need: 1 },
+  golden: { n: "Golden hour", need: 3, tint: "rgba(255,140,40,.17)", sw: ["#e9a14a", "#93c66f"] },
+  night: { n: "Night shift", need: 6, night: true, sw: ["#1c2148", "#f4b41a"] },
+  snow: { n: "Snow day", need: 10, snow: true, sw: ["#eef2f5", "#5a95b0"] },
+};
+const LK = () => (LOOKS[S.look] && S.day >= LOOKS[S.look].need ? LOOKS[S.look] : LOOKS.day);
+function applyLook() {
+  if (!BASE_COL.grass) Object.assign(BASE_COL, COL);
+  Object.assign(COL, BASE_COL);
+  if (LK().snow) Object.assign(COL, { grass: "#eef2f5", grass2: "#e5ebef", dot: "#d3dbe1", tree1: "#5d8f6a", tree2: "#eef4f4", water: "#5a95b0", water2: "#7aaec4", walk: "#e4e2dc" });
+}
+
+// =====================================================================
+// The menu sheet, matching the other arcade games
+// =====================================================================
+const ov = $("ov");
+const card = $("card");
+let page = null;
+let knocks = [];
+const hdr = (h, p) => `<div class="bar"><button data-a="back" aria-label="Back"><svg viewBox="0 0 9 16"><path d="M7.5 1.5 1.5 8l6 6.5"/></svg></button><h2>${h}</h2></div>${p ? `<p>${p}</p>` : ""}`;
+const count = () => Object.keys(STAMPS).filter((k) => earned.has(k)).length;
+const money = (n) => `$${Math.floor(n).toLocaleString("en-US")}`;
+const swRow = (a, c, k, name, on) => `<button class="row" data-a="${a}" role="switch" aria-checked="${on}">${ico(c, k)}<span><b>${name}</b></span><i class="sw"></i></button>`;
+const links = () =>
+  `<div class="list"><button class="row" data-a="stamps">${ico("#c23a8e", "star")}<span><b>Stamps</b></span><i class="val">${count()} of ${Object.keys(STAMPS).length}</i>${I.go}</button><button class="row" data-a="look">${ico("#6f55c9", "look")}<span><b>City look</b></span><i class="val">${LK().n}</i>${I.go}</button>${S.dev ? `<button class="row" data-a="dev">${ico("#5b5f6b", "dev")}<span><b>Developer</b></span>${I.go}</button>` : ""}</div>`;
+function dailyRow() {
+  const t = TWISTS[twistOf(today())];
+  const d = S.daily.date === today() ? S.daily.best : 0;
+  const run = savedRun();
+  const streak = S.daily.last === today() || S.daily.last === today(-1) ? S.daily.streak || 0 : 0;
+  return `<div class="list"><button class="row today" data-a="daily"><canvas></canvas><span><b>Today: ${t[0]}</b>${run && run.daily ? "Carry on with today’s shift" : d ? `Today’s best: ${money(d)}` : `${t[1]} Goal ${money(DAILY_GOAL)}.`}${streak > 1 ? `<em>${streak} days in a row</em>` : ""}</span>${I.go}</button></div>`;
+}
+function howList() {
+  const rows = [
+    ["cab", "#f4b41a", "Pick up anyone waving", "Drive up to someone with a bubble over their head and stop next to them. They hop in."],
+    ["pin", "#e8572e", "Follow the dots", "The dotted line is the road route to the drop-off. Stop in the orange circle to let them out."],
+    ["coin", "#30b158", "Faster means a bigger tip", "The meter at the bottom shows how you’re doing. Full tips also add the most time to your shift clock."],
+    ["time", "#d68a00", "Beat the shift clock", "Every drop-off adds seconds. Make the shift goal before the clock runs out and the day is done."],
+    ["face", "#7c5ad6", "Every passenger is different", "<b style='display:inline;color:#e8572e'>!</b> is late, <b style='display:inline;color:#5fb07a'>~</b> gets carsick, <b style='display:inline;color:#7c5ad6'>»</b> loves a drift, <b style='display:inline;color:#2f9fc0'>*</b> wants the views, and <b style='display:inline;color:#d14f8c'>?</b> may change airports."],
+    ["road", "#00838a", "Find the shortcuts", "Parking lots, the park path, an alley and more. The dotted route never uses them, so they beat the expected time."],
+    ["cone", "#5b5f6b", "The city gets in the way", "Traffic, a drawbridge, double-parked trucks and parades. The waterfront opens on day 4 and the airport on day 7."],
+  ];
+  return `<div class="list">${rows.map(([k, c, b, s]) => `<div class="row">${ico(c, k)}<span><b>${b}</b>${s}</span></div>`).join("")}</div>
+<p class="foot">${touchUI ? "Hold anywhere and the cab drives towards your finger. Let go to brake. Sharp turns at speed drift on their own." : "Hold the mouse where you want to go, or drive with WASD or the arrow keys."}<span class="kb"> Space drifts, P pauses, + and − zoom, 0 zooms back.</span></p>`;
+}
+function sheet(h, clear) {
+  card.innerHTML = h;
+  ov.className = "on" + (clear ? " clear" : "");
+  card.scrollTop = 0;
+}
+function show() {
+  const m = G.mode;
+  document.body.classList.toggle("lobby", m === "menu");
+  document.body.classList.toggle("paused", m === "paused" || m === "over");
+  $("title").classList.toggle("off", m !== "menu");
+  $("hud").classList.toggle("off", m === "menu" || m === "over");
+  $("zoom").classList.toggle("off", m !== "drive" && m !== "paused");
+  if (m === "drive" && !page) {
+    ov.className = "";
+    card.inert = true;
+    return;
+  }
+  card.inert = false;
+  const grab = '<div class="grab"></div>';
+  const lobby = m === "menu";
+  if (page === "how") return sheet(grab + hdr("How to play", "") + howList() + '<button class="go" data-a="back">Got it</button>', lobby);
+  if (page === "stamps") {
+    sheet(grab + hdr("Stamps", "Collect them over every shift. They stay with you.") + `<div class="grid">${Object.entries(STAMPS).map(([k, [n, d]]) => `<div class="stamp${earned.has(k) ? "" : " no"}"><canvas></canvas><b>${n}</b>${d}</div>`).join("")}</div>`, lobby);
+    fill(".stamp canvas", Object.values(STAMPS).map((s) => s[2]));
+    return;
+  }
+  if (page === "look") {
+    return sheet(
+      grab +
+        hdr("City look", "Every look drives the same. Finish more days to unlock more.") +
+        `<div class="list" role="radiogroup">${Object.entries(LOOKS)
+          .map(([k, l]) => {
+            const locked = S.day < l.need;
+            const sw = l.sw || ["#93c66f", "#4b4f5d"];
+            return `<button class="row" role="radio" aria-checked="${LK() === l}" data-l="${k}" ${locked ? "disabled" : ""}><i style="width:40px;height:40px;border-radius:12px;flex:none;background:linear-gradient(135deg,${sw[0]} 50%,${sw[1]} 50%)"></i><span><b>${l.n}</b>${locked ? `Unlocks when you reach day ${l.need}` : ""}</span>${LK() === l ? I.tick : ""}</button>`;
+          })
+          .join("")}</div>`,
+      lobby,
+    );
+  }
+  if (page === "dev") {
+    const st = (k, n, v) => `<div class="row"><span><b>${n}</b></span><button class="stp" data-d="${k}:-1" aria-label="Less">−</button><b class="num">${v}</b><button class="stp" data-d="${k}:1" aria-label="More">+</button></div>`;
+    const sw = (k, n) => `<button class="row" data-d="${k}:1" role="switch" aria-checked="${dv[k]}"><span><b>${n}</b></span><i class="sw"></i></button>`;
+    return sheet(grab + hdr("Developer", "Test runs never touch your save, stamps, days or best.") + `<div class="list dev">${st("day", "Day", dv.day)}</div><div class="list dev">${sw("endless", "Endless clock")}${sw("city", "Whole city open")}</div><button class="go" data-a="launch">Launch</button><button class="sub" data-a="devoff">Hide this menu</button>`, lobby);
+  }
+  if (m === "menu") {
+    const run = savedRun();
+    const first = S.fares === 0 && !run;
+    const intro = first
+      ? `<div class="list" style="margin-top:6px"><div class="row">${ico("#f4b41a", "cab")}<span><b>Pick up anyone waving</b>Stop next to them and they hop in.</span></div><div class="row">${ico("#30b158", "coin")}<span><b>Get there fast</b>The quicker the ride, the bigger the tip.</span></div><div class="row">${ico("#d68a00", "time")}<span><b>Beat the shift clock</b>Every drop-off buys time. Make the goal before it runs out.</span></div></div>`
+      : '<div style="height:6px"></div>';
+    const main = run
+      ? `<button class="go" data-a="resume">${run.daily ? "Continue today’s shift" : `Continue day ${run.day}`}</button><button class="sub" data-a="new">${run.daily ? `Start day ${S.day} instead` : "Start the shift over"}</button>`
+      : `<button class="go" data-a="new">${first ? "Play" : `Start day ${S.day}`}</button>`;
+    const foot = S.best ? `<p class="foot" style="text-align:center">Best shift: <b>${money(S.best)}</b> · ${S.fares.toLocaleString("en-US")} fares driven</p>` : "";
+    sheet(intro + main + '<div style="height:14px"></div>' + (S.fares > 0 ? dailyRow() + links() : S.dev ? links() : "") + `<div class="list"><button class="row" data-a="how">${ico("#2f62e0", "help")}<span><b>How to play</b></span>${I.go}</button></div>` + foot, true);
+    if (S.fares > 0) fill(".today canvas", [TWISTS[twistOf(today())][2]]);
+    return;
+  }
+  if (m === "paused") {
+    const what = G.dev ? `Test run, day ${G.day}.` : G.daily ? `${TWISTS[tw()][0]}. ${TWISTS[tw()][1]}` : `Day ${G.day}.`;
+    const chips = G.dev ? `<div class="chips">${Object.entries(SETOFF).map(([k, [n]]) => `<button data-e="${k}">${n}</button>`).join("")}</div>` : "";
+    return sheet(
+      `${grab}<h2>Paused</h2><p>${what} ${money(G.cash)} of the ${money(G.goal)} goal, with ${Math.ceil(G.clock)} seconds on the clock. The meter’s off.</p><div class="list">${swRow("sound", "#e8572e", "snd", "Sound", S.sound)}${swRow("vib", "#e08a00", "vib", "Vibration", S.vib)}<button class="row" data-a="how">${ico("#2f62e0", "help")}<span><b>How to play</b></span>${I.go}</button></div>${links()}${chips}<button class="go" data-a="play">Resume</button><button class="sub" data-a="home">${G.dev ? "End test run" : "Save and go to title"}</button>`,
+    );
+  }
+  if (m === "over") {
+    const R = G.result || { ok: false, day: G.day };
+    const head = R.ok ? (G.dev ? "Test run done" : G.daily ? "Today’s shift done!" : `Day ${R.day} done!`) : R.rec ? "New best!" : "Shift over";
+    let msg = R.ok ? `You made the ${money(G.goal)} goal.` : `You were ${money(G.goal - G.cash)} short of the ${money(G.goal)} goal.`;
+    if (G.daily) msg += R.rec ? " That’s today’s best." : ` Today’s best is ${money(S.daily.best || 0)}.`;
+    else if (R.rec) msg += " That’s your best shift yet.";
+    if (G.daily && (S.daily.streak || 0) > 1) msg += ` ${S.daily.streak} days in a row.`;
+    if (!R.ok && !G.daily && !G.dev) msg += " Have another go at the day.";
+    if (newStamps.length) msg += ` New stamps: ${newStamps.map((k) => STAMPS[k][0]).join(", ")}.`;
+    const tiers = G.tiers || [0, 0, 0, 0];
+    const tot = Math.max(1, tiers.reduce((a, b) => a + b, 0));
+    const W4 = [["Kept the change", 3], ["Nice tip", 2], ["Small tip", 1], ["No tip", 0]];
+    const why = G.fares ? `<div class="list why"><b>How the tips went</b>${W4.map(([n, t]) => `<div><span>${n}</span><span>${tiers[t]}</span></div><i><u style="width:${Math.round((tiers[t] / tot) * 100)}%;background:${["var(--bad)", "#e28a3a", "#e2b23a", "var(--ok)"][t]}"></u></i>`).join("")}</div>` : "";
+    const chips = [1, 2, 3, 4, 5]
+      .filter((k) => SC_DIST[k] < unlocked() || S.found.includes(k))
+      .map((k) => `<span class="${G.used.has(k) ? "got" : ""}">${S.found.includes(k) ? SHORTCUTS[k] : "A shortcut you haven’t found"}</span>`)
+      .join("");
+    const big = Math.max(money(G.cash).length, String(G.fares).length);
+    const btns = G.daily
+      ? `<button class="go shr" data-a="share">${I.share}<span>Share result</span></button><button class="sub" data-a="again">Try again</button>`
+      : G.dev
+        ? `<button class="go" data-a="launch">Run it again</button>`
+        : `<button class="go" data-a="new">${R.ok ? `Start day ${S.day}` : "Try again"}</button><button class="sub shr" data-a="share">${I.share}<span>Share score</span></button>`;
+    return sheet(
+      `<h2 style="margin-top:12px">${head}</h2><p>${msg}</p><div class="list three"${big > 7 ? ' style="--n:22px"' : ""}><div><b>${money(G.cash)}</b><span>earned</span></div><div><b>${G.fares}</b><span>${G.fares === 1 ? "fare" : "fares"}</span></div><div><b>${G.full}</b><span>full tips</span></div></div>${why}${chips ? `<p class="foot" style="margin-top:0!important">Shortcuts this shift</p><div class="chips">${chips}</div>` : ""}${btns}<button class="sub" data-a="home">Title screen</button>`,
+    );
+  }
+}
+function brag() {
+  const when = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (G.daily) return `I drove today’s Keep the Change (${TWISTS[tw()][0]}, ${when}) and made ${money(G.cash)} from ${G.fares} fares${G.full ? `, ${G.full} of them keeping the change` : ""}. Can you beat it?`;
+  const d = G.result ? G.result.day : G.day;
+  return `I drove day ${d} of Keep the Change and made ${money(G.cash)} from ${G.fares} fares${G.full ? `, ${G.full} of them keeping the change` : ""}. Can you beat it?`;
+}
+const SETOFF = {
+  parade: ["Parade", () => {
+    G.nextParade = 0;
+    parade = null;
+  }],
+  bridge: ["Raise the bridge", () => {
+    BRG.s = "warn";
+    BRG.t = 0.1;
+  }],
+  truck: ["Truck", () => spawnTruck()],
+  swap: ["Airport traveller", () => {
+    const cx = Math.floor(car.x / T);
+    const cy = Math.floor(car.y / T);
+    const D = bfs(cx, cy, false);
+    let best = -1;
+    for (let i = 0; i < W * H; i++) if (D[i] >= 3 && D[i] <= 6 && M[i] === ROAD) best = i;
+    if (best >= 0) G.waiting.push({ tx: best % W, ty: (best / W) | 0, x: ((best % W) + 0.5) * T, y: (((best / W) | 0) + 0.5) * T, side: [0, 0], lm: null, q: "swap", name: "Test", life: 60, b: 0, ph: 0, fade: 0 });
+  }],
+  end: ["End the shift", () => {
+    G.clock = 0.01;
+    G.endless = false;
+  }],
+};
 function act(a) {
   audio();
-  if (a === "start" || a === "restart") startShift();
-  else if (a === "resume") resumeGame();
-  else if (a === "sound") {
+  tone(660, 0.05, "triangle", 0.05);
+  if (a === "back") {
+    page = null;
+    return show();
+  }
+  if (a === "how" || a === "stamps" || a === "look" || a === "dev") {
+    page = a;
+    return show();
+  }
+  if (a === "sound") {
     S.sound = !S.sound;
     persist();
     if (!S.sound) {
       stopEngine();
       if (AC) AC.suspend();
-    }
-    const b = $("card").querySelector('[data-act="sound"]');
-    if (b) b.textContent = `Sound: ${S.sound ? "on" : "off"}`;
-  } else if (a === "share") {
-    horse.share(`I drove day ${G.day - (G.cash >= G.goal ? 1 : 0)} in Keep the Change: $${G.cash} from ${G.fares} fares, and ${G.full} of them kept the change.`);
+    } else if (AC) AC.resume();
+    card.querySelector('[data-a="sound"]')?.setAttribute("aria-checked", S.sound);
+    return;
   }
+  if (a === "vib") {
+    S.vib = !S.vib;
+    persist();
+    buzz(20);
+    card.querySelector('[data-a="vib"]')?.setAttribute("aria-checked", S.vib);
+    return;
+  }
+  if (a === "share") return horse.share(brag());
+  if (a === "launch") {
+    S.dv = { ...dv };
+    persist();
+    return startShift({ dev: true });
+  }
+  if (a === "devoff") {
+    S.dev = false;
+    persist();
+    page = null;
+    return show();
+  }
+  if (a === "new") {
+    clearRun();
+    return startShift({});
+  }
+  if (a === "daily") {
+    const r = savedRun();
+    if (r && r.daily === today()) return restoreRun(r);
+    return startShift({ daily: today() });
+  }
+  if (a === "again") return startShift({ daily: today() });
+  if (a === "resume") {
+    const r = savedRun();
+    if (r) restoreRun(r);
+    else show();
+    return;
+  }
+  if (a === "play") return resumeGame();
+  if (a === "home") return toTitle();
+}
+card.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b || b.disabled) return;
+  if (b.dataset.a) return act(b.dataset.a);
+  if (b.dataset.l) {
+    S.look = b.dataset.l;
+    persist();
+    applyLook();
+    return show();
+  }
+  if (b.dataset.d) {
+    const [k, n] = b.dataset.d.split(":");
+    if (k === "day") dv.day = clamp(dv.day + +n, 1, 30);
+    else dv[k] = !dv[k];
+    S.dv = { ...dv };
+    persist();
+    return show();
+  }
+  if (b.dataset.e && SETOFF[b.dataset.e]) {
+    SETOFF[b.dataset.e][1]();
+    return resumeGame();
+  }
+});
+// Five quick taps on the empty backdrop of the title screen open the developer menu.
+ov.addEventListener("click", (e) => {
+  if (e.target !== ov) return;
+  if (G.mode === "menu" && !page) {
+    const n = performance.now();
+    knocks = [...knocks.filter((t) => n - t < 2500), n];
+    if (knocks.length >= 5) {
+      knocks = [];
+      S.dev = true;
+      persist();
+      page = "dev";
+      show();
+    }
+    return;
+  }
+  if (G.mode === "paused" && !page) resumeGame();
+});
+function toTitle() {
+  if (G.dev) clearInput();
+  else saveRun();
+  G.mode = "menu";
+  G.daily = null;
+  G.dev = false;
+  G.cityAll = false;
+  G.endless = false;
+  G.ride = null;
+  G.waiting = [];
+  G.day = S.day;
+  page = null;
+  parade = null;
+  if (engine && AC) engine.g.gain.setTargetAtTime(0, AC.currentTime, 0.05);
+  show();
 }
 function pauseGame() {
   if (G.mode !== "drive") return;
   G.mode = "paused";
+  page = null;
   clearInput();
+  saveRun();
   if (engine && AC) engine.g.gain.setTargetAtTime(0, AC.currentTime, 0.05);
-  showPause();
+  show();
 }
 function resumeGame() {
   if (G.mode !== "paused") return;
   G.mode = "drive";
-  hideMenu();
+  page = null;
   last = performance.now();
+  show();
+}
+function buzz(ms) {
+  if (S.vib && !G.dev) horse.vibrate(ms);
 }
 
 // =====================================================================
-// Toasts, pops and the HUD
+// Notes, pops and the HUD
 // =====================================================================
-const toastQ = [];
-let toastT = 0;
-function toast(msg, ms = 2400) {
-  if (toastQ.length && toastQ[toastQ.length - 1].msg === msg) return;
-  toastQ.push({ msg, ms });
+const noteQ = [];
+let noteT = 0;
+function note(a, b = "", k = "tip", ms = 2600) {
+  if (noteQ.some((n) => n.a === a && n.b === b)) return;
+  noteQ.push({ a, b, k, ms });
 }
-function toastStep(dt) {
-  toastT -= dt * 1000;
-  if (toastT > 0) return;
-  const el = $("toast");
-  if (!toastQ.length) {
-    el.classList.remove("show");
+function noteStep(dt) {
+  const el = $("note");
+  if (G.mode !== "drive") {
+    if (el.classList.contains("on")) el.className = "";
     return;
   }
-  if (el.classList.contains("show") && toastT > -250) return;
-  const t = toastQ.shift();
-  el.textContent = t.msg;
-  el.classList.add("show");
-  toastT = t.ms;
+  noteT -= dt * 1000;
+  if (noteT > 0) return;
+  if (el.classList.contains("on")) {
+    el.className = "";
+    noteT = -1;
+    return;
+  }
+  if (noteT > -300 || !noteQ.length) return;
+  const n = noteQ.shift();
+  $("nt").textContent = n.a;
+  $("nb").textContent = n.b;
+  $("nicon").innerHTML = I[NOTE_ICON[n.k] || "bell"];
+  el.className = "on " + n.k;
+  noteT = n.ms;
 }
 function addPop(x, y, text, col, life = 1.2) {
   pops.push({ x, y, text, col, t: 0, life });
@@ -1416,18 +2062,24 @@ function setText(id, v) {
   $(id).textContent = v;
 }
 function hud() {
-  const c = G.mode === "menu" ? 60 : G.clock;
+  const c = G.clock;
   setText("clock", String(Math.max(0, Math.ceil(c))));
-  const off = (106.8 * (1 - clamp(c / 60, 0, 1))).toFixed(1);
+  const off = (119.4 * (1 - clamp(c / 60, 0, 1))).toFixed(1);
   if (hudCache.arc !== off) {
     hudCache.arc = off;
     $("arc").setAttribute("stroke-dashoffset", off);
   }
   $("ring").classList.toggle("low", G.mode === "drive" && c < 10);
-  setText("cash", `$${G.mode === "menu" ? 0 : G.cash}`);
-  setText("goal", `goal $${G.mode === "menu" ? goalFor(G.day) : G.goal}`);
-  setText("dayn", `Day ${G.mode === "over" && G.cash >= G.goal ? G.day - 1 : G.day}`);
-  setText("fares", `${G.mode === "menu" ? 0 : G.fares} fare${G.fares === 1 && G.mode !== "menu" ? "" : "s"}`);
+  $("worry").style.opacity = G.mode === "drive" && c < 10 && !G.endless ? "0.7" : "0";
+  setText("cash", money(G.cash));
+  setText("dayn", G.dev ? "Test run" : G.daily ? "Daily" : `Day ${G.day}`);
+  setText("goal", G.cash >= G.goal ? `Goal ${money(G.goal)} made!` : `Goal ${money(G.goal)}`);
+  const gw = `${Math.round(clamp(G.cash / Math.max(1, G.goal), 0, 1) * 100)}%`;
+  if (hudCache.gw !== gw) {
+    hudCache.gw = gw;
+    $("gbar").style.width = gw;
+  }
+  setText("fares", `${G.fares} ${G.fares === 1 ? "fare" : "fares"} · ${G.full} full ${G.full === 1 ? "tip" : "tips"}`);
   const r = G.mode === "drive" || G.mode === "paused" ? G.ride : null;
   $("fare").classList.toggle("off", !r);
   if (r) {
@@ -1459,9 +2111,13 @@ function resize() {
   ch = cv.clientHeight;
   cv.width = Math.round(cw * dpr);
   cv.height = Math.round(ch * dpr);
-  cam.sc = clamp(Math.min(cw, ch) / 440, 0.78, 1.35);
+  cam.base = clamp(Math.min(cw, ch) / 440, 0.78, 1.35);
+  cam.sc = cam.base * cam.z;
 }
 addEventListener("resize", resize);
+new ResizeObserver(resize).observe(cv);
+// Focus moving to a button outside the viewport can scroll the whole page; keep it pinned.
+addEventListener("scroll", () => { if (scrollX || scrollY) scrollTo(0, 0); });
 resize();
 
 const COL = {
@@ -1478,6 +2134,9 @@ const COL = {
   board: "#b98d5d",
   runway: "#3f434e",
   line: "#f2d16b",
+  dot: "#7fb45c",
+  tree1: "#4f9a4a",
+  tree2: "#67b25d",
 };
 function isInter(x, y) {
   return isRoadType(tileAt(x, y)) && isRoadType(tileAt(x, y - 1)) && isRoadType(tileAt(x, y + 1)) && isRoadType(tileAt(x - 1, y)) && isRoadType(tileAt(x + 1, y));
@@ -1523,7 +2182,7 @@ function drawTile(x, y, t) {
       K.fillStyle = hash(x, y) & 1 ? COL.grass : COL.grass2;
       K.fillRect(px, py, T, T);
       const hh = hash(x + 9, y + 3);
-      K.fillStyle = "#7fb45c";
+      K.fillStyle = COL.dot;
       K.fillRect(px + (hh % 30) + 4, py + ((hh >> 5) % 30) + 4, 3, 3);
       K.fillRect(px + ((hh >> 10) % 30) + 4, py + ((hh >> 15) % 30) + 4, 3, 3);
       break;
@@ -1686,6 +2345,11 @@ function roofRect(l) {
   K.fillStyle = l.col;
   rr(x, y, w, h, 5);
   K.fill();
+  if (LK().snow) {
+    K.fillStyle = "#ffffffb0";
+    rr(x + 2, y + 2, w - 4, h - 4, 4);
+    K.fill();
+  }
   if (l.kind === "house") {
     K.fillStyle = "#ffffff26";
     if (w >= h) K.fillRect(x + 3, y + 3, w - 6, h / 2 - 3);
@@ -1720,11 +2384,11 @@ function drawTree(x, y) {
   K.beginPath();
   K.arc(px + 4, py + 5, r, 0, Math.PI * 2);
   K.fill();
-  K.fillStyle = "#4f9a4a";
+  K.fillStyle = COL.tree1;
   K.beginPath();
   K.arc(px, py, r, 0, Math.PI * 2);
   K.fill();
-  K.fillStyle = "#67b25d";
+  K.fillStyle = COL.tree2;
   K.beginPath();
   K.arc(px - r * 0.3, py - r * 0.3, r * 0.55, 0, Math.PI * 2);
   K.fill();
@@ -2003,8 +2667,8 @@ function drawEdgeArrows() {
   const items = [];
   if (G.ride) items.push({ x: (G.ride.dest.x + 0.5) * T, y: (G.ride.dest.y + 0.5) * T, col: "#e8572e" });
   else for (const w of G.waiting) if (w.life > 0) items.push({ x: w.x, y: w.y, col: QUIRK[w.q].col });
-  const top = 70 + (G.ride ? 100 : 0);
-  const bottom = 30;
+  const top = 84;
+  const bottom = G.ride ? 150 : 30;
   for (const it of items) {
     const sx = cw / 2 + (it.x - cam.x) * cam.sc;
     const sy = ch / 2 + (it.y - cam.y) * cam.sc;
@@ -2042,6 +2706,57 @@ function drawEdgeArrows() {
   }
 }
 
+function drawNight(a, sx, sy) {
+  K.fillStyle = "rgba(10,14,44,.6)";
+  K.fillRect(0, 0, cw, ch);
+  K.setTransform(a, 0, 0, a, dpr * (cw / 2 - (cam.x + sx) * cam.sc), dpr * (ch / 2 - (cam.y + sy) * cam.sc));
+  K.globalCompositeOperation = "lighter";
+  const glow = (x, y, r, c) => {
+    const g = K.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, c);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    K.fillStyle = g;
+    K.beginPath();
+    K.arc(x, y, r, 0, Math.PI * 2);
+    K.fill();
+  };
+  const W2 = cw / 2 / cam.sc;
+  const H2 = ch / 2 / cam.sc;
+  const tx0 = Math.max(0, Math.floor((cam.x - W2) / T));
+  const tx1 = Math.min(W - 1, Math.ceil((cam.x + W2) / T));
+  const ty0 = Math.max(0, Math.floor((cam.y - H2) / T));
+  const ty1 = Math.min(H - 1, Math.ceil((cam.y + H2) / T));
+  for (let y = ty0; y <= ty1; y++)
+    for (let x = tx0; x <= tx1; x++) if (colRole[x] === 0 && rowRole[y] === 0 && isInter(x, y)) glow(x * T, y * T, 70, "rgba(255,200,120,.32)");
+  const lamps = (c, len, op) => {
+    const fx = Math.cos(c.h);
+    const fy = Math.sin(c.h);
+    for (let k = 1; k <= 3; k++) glow(c.x + fx * len * k, c.y + fy * len * k, 16 + k * 9, `rgba(255,240,190,${op / k})`);
+  };
+  for (const c of ai) if (onScreen(c.x, c.y, 60)) lamps(c, 16, 0.35);
+  if (G.mode !== "menu") lamps(car, 22, 0.55);
+  for (const w of G.waiting) if (w.life > 0) glow(w.x, w.y, 40, "rgba(255,210,90,.3)");
+  if (G.ride) glow((G.ride.dest.x + 0.5) * T, (G.ride.dest.y + 0.5) * T, 60, "rgba(255,120,70,.4)");
+  K.globalCompositeOperation = "source-over";
+  K.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function drawRain() {
+  K.strokeStyle = "rgba(220,235,255,.35)";
+  K.lineWidth = 1.5;
+  K.beginPath();
+  const n = calm ? 40 : 110;
+  for (let i = 0; i < n; i++) {
+    const h0 = hash(i, 17);
+    const sp = calm ? 0 : G.t * (500 + (h0 % 300));
+    const x = ((h0 % 2000) / 2000) * (cw + 60) - 30;
+    const y = ((((h0 >> 11) % 2000) / 2000) * (ch + 40) + sp) % (ch + 40) - 20;
+    K.moveTo(x, y);
+    K.lineTo(x - 4, y + 14);
+  }
+  K.stroke();
+  K.fillStyle = "rgba(60,80,120,.10)";
+  K.fillRect(0, 0, cw, ch);
+}
 function draw() {
   const W2 = cw / 2 / cam.sc;
   const H2 = ch / 2 / cam.sc;
@@ -2135,10 +2850,17 @@ function draw() {
   K.globalAlpha = 1;
   // screen space
   K.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (darkQ.matches) {
-    K.fillStyle = "rgba(18,16,46,.30)";
+  const look = LK();
+  if (look.tint) {
+    K.fillStyle = look.tint;
     K.fillRect(0, 0, cw, ch);
   }
+  if (look.night) drawNight(a, sx, sy);
+  else if (darkQ.matches) {
+    K.fillStyle = "rgba(18,16,46,.22)";
+    K.fillRect(0, 0, cw, ch);
+  }
+  if (tw() === "rain" && (G.mode === "drive" || G.mode === "paused")) drawRain();
   if (G.mode === "drive") {
     drawEdgeArrows();
     if (hold.id !== null) {
@@ -2165,13 +2887,21 @@ function draw() {
 // =====================================================================
 let running = true;
 let last = performance.now();
-$("exit").onclick = () => horse.exit();
-$("stamps").onclick = () => horse.exit("stamps");
-$("pause").onclick = () => (G.mode === "drive" ? pauseGame() : G.mode === "paused" ? resumeGame() : null);
+$("leaveArcade").onclick = () => horse.exit();
+$("arcadeBook").onclick = () => horse.exit("stamps");
+$("pause").onclick = (e) => {
+  e.currentTarget.blur();
+  if (G.mode === "drive") pauseGame();
+  else if (G.mode === "paused") resumeGame();
+};
+$("zi").onclick = (e) => (zoom(1.25), e.currentTarget.blur());
+$("zo").onclick = (e) => (zoom(0.8), e.currentTarget.blur());
+$("zf").onclick = (e) => (zoom(0), e.currentTarget.blur());
 horse.on("pause", () => {
   running = false;
   clearInput();
   if (G.mode === "drive") pauseGame();
+  else saveRun();
   if (AC) AC.suspend();
 });
 horse.on("resume", () => {
@@ -2180,6 +2910,7 @@ horse.on("resume", () => {
   if (AC && S.sound) AC.resume();
 });
 horse.on("close", () => {
+  saveRun();
   persist();
 });
 
@@ -2228,11 +2959,12 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   if (running && G.mode !== "paused") step(dt);
-  if (running) toastStep(dt);
+  if (running) noteStep(dt);
   draw();
   hud();
   requestAnimationFrame(frame);
 }
+applyLook();
 for (let i = 0; i < 12; i++) spawnAI(false);
-showTitle();
+show();
 requestAnimationFrame(frame);
