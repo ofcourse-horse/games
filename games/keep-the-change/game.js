@@ -886,14 +886,15 @@ function paradeStep(dt) {
 // Input
 // =====================================================================
 const keys = new Set();
-const touch = { sx: 0, sy: 0, stick: null, gas: null, drift: null, rev: null };
+// Touch and mouse: hold anywhere and the cab drives towards your finger.
+const hold = { id: null, x: 0, y: 0, mode: false, stuck: 0, back: 0 };
 let touchUI = matchMedia("(pointer: coarse)").matches;
+let braking = false;
 function clearInput() {
   keys.clear();
-  touch.sx = touch.sy = 0;
-  touch.stick = touch.gas = touch.drift = touch.rev = null;
-  $("knob").style.transform = "";
-  for (const id of ["gas", "drift", "rev"]) $(id).classList.remove("held");
+  hold.id = null;
+  hold.back = 0;
+  hold.stuck = 0;
 }
 addEventListener("keydown", (e) => {
   const k = e.key.toLowerCase();
@@ -904,81 +905,69 @@ addEventListener("keydown", (e) => {
     return;
   }
   keys.add(k);
+  hold.mode = false;
   if (G.mode === "drive") startEngine();
 });
 addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 addEventListener("blur", clearInput);
-
-function stickMove(e) {
-  const r = $("stick").getBoundingClientRect();
-  let dx = (e.clientX - (r.left + r.width / 2)) / (r.width / 2);
-  let dy = (e.clientY - (r.top + r.height / 2)) / (r.height / 2);
-  const m = Math.hypot(dx, dy);
-  if (m > 1) (dx /= m), (dy /= m);
-  touch.sx = dx;
-  touch.sy = dy;
-  $("knob").style.transform = `translate(${dx * 40}px,${dy * 40}px)`;
-}
-$("stick").addEventListener("pointerdown", (e) => {
+cv.addEventListener("pointerdown", (e) => {
+  if (e.pointerType === "touch") touchUI = true;
+  if (G.mode !== "drive" || hold.id !== null) return;
   e.preventDefault();
-  touch.stick = e.pointerId;
-  $("stick").setPointerCapture(e.pointerId);
-  stickMove(e);
+  hold.id = e.pointerId;
+  hold.x = e.clientX;
+  hold.y = e.clientY;
+  hold.mode = true;
+  hold.stuck = 0;
+  cv.setPointerCapture(e.pointerId);
   startEngine();
 });
-$("stick").addEventListener("pointermove", (e) => {
-  if (touch.stick === e.pointerId) stickMove(e);
+cv.addEventListener("pointermove", (e) => {
+  if (hold.id !== e.pointerId) return;
+  hold.x = e.clientX;
+  hold.y = e.clientY;
 });
-for (const ev of ["pointerup", "pointercancel"])
-  $("stick").addEventListener(ev, (e) => {
-    if (touch.stick !== e.pointerId) return;
-    touch.stick = null;
-    touch.sx = touch.sy = 0;
-    $("knob").style.transform = "";
+for (const ev of ["pointerup", "pointercancel", "lostpointercapture"])
+  cv.addEventListener(ev, (e) => {
+    if (hold.id === e.pointerId) hold.id = null;
   });
-for (const id of ["gas", "drift", "rev"]) {
-  const el = $(id);
-  el.addEventListener("pointerdown", (e) => {
-    e.preventDefault();
-    touch[id] = e.pointerId;
-    el.setPointerCapture(e.pointerId);
-    el.classList.add("held");
-    startEngine();
-  });
-  for (const ev of ["pointerup", "pointercancel"])
-    el.addEventListener(ev, (e) => {
-      if (touch[id] !== e.pointerId) return;
-      touch[id] = null;
-      el.classList.remove("held");
-    });
-}
-addEventListener("pointerdown", (e) => {
-  if (e.pointerType === "touch" && !touchUI) {
-    touchUI = true;
-    syncTouch();
-  }
-});
-function syncTouch() {
-  $("touch").classList.toggle("show", touchUI && G.mode === "drive");
-  document.body.classList.toggle("touch", touchUI);
-}
 
-function controls() {
+function controls(dt) {
   const has = (...k) => k.some((x) => keys.has(x));
   let thr = has("arrowup", "w") ? 1 : 0;
   let brake = has("arrowdown", "s");
   let steer = (has("arrowright", "d") ? 1 : 0) - (has("arrowleft", "a") ? 1 : 0);
-  const hb = has(" ") || touch.drift !== null;
-  if (touch.gas !== null) thr = 1;
-  if (touch.rev !== null) brake = true;
-  const m = Math.hypot(touch.sx, touch.sy);
-  if (touch.stick !== null && m > 0.15) {
-    const want = Math.atan2(touch.sy, touch.sx);
-    const reversing = touch.rev !== null;
-    const diff = wrapA(want - car.h);
-    steer = reversing ? clamp(-wrapA(want - car.h - Math.PI) * 2.2, -1, 1) : clamp(diff * 2.2, -1, 1);
-    if (!reversing && thr === 0 && m > 0.35) thr = Math.min(0.9, m);
+  let hb = has(" ");
+  const fwd = car.vx * Math.cos(car.h) + car.vy * Math.sin(car.h);
+  if (hold.id !== null) {
+    const sx = cw / 2 + (car.x - cam.x) * cam.sc;
+    const sy = ch / 2 + (car.y - cam.y) * cam.sc;
+    const dx = hold.x - sx;
+    const dy = hold.y - sy;
+    const diff = wrapA(Math.atan2(dy, dx) - car.h);
+    const sp = speedNow();
+    if (hold.back > 0) {
+      // backing up: steer the other way so the nose swings towards the finger
+      hold.back -= dt;
+      thr = 0;
+      brake = true;
+      steer = clamp(-diff * 2.2, -1, 1);
+    } else if (Math.hypot(dx, dy) < 28) {
+      brake = fwd > 15;
+    } else {
+      thr = Math.hypot(dx, dy) > 70 ? 1 : 0.55;
+      steer = clamp(diff * 2.4, -1, 1);
+      if (Math.abs(diff) > 0.85 && sp > 190) hb = true; // sharp and fast: slide it
+      if (Math.abs(diff) > 2.3 && sp < 60) hold.back = 0.7; // finger behind: three-point turn
+      if (sp < 25) {
+        hold.stuck += dt;
+        if (hold.stuck > 0.5) (hold.back = 0.8), (hold.stuck = 0);
+      } else hold.stuck = 0;
+    }
+  } else if (hold.mode && !thr && !brake) {
+    brake = fwd > 15; // let go to brake
   }
+  braking = brake;
   return { thr, brake, steer, hb };
 }
 
@@ -1037,7 +1026,7 @@ function bump(v) {
 }
 function physics(dt) {
   const c = car;
-  const ctl = controls();
+  const ctl = controls(dt);
   const cs = Math.cos(c.h);
   const sn = Math.sin(c.h);
   let vf = c.vx * cs + c.vy * sn;
@@ -1255,7 +1244,6 @@ function startShift() {
   G.dyn++;
   hideMenu();
   clearInput();
-  syncTouch();
   audio();
   startEngine();
   if (G.day === 4 && S.seen < 4) {
@@ -1274,7 +1262,6 @@ function endShift() {
   G.mode = "over";
   if (G.ride) G.ride = null;
   clearInput();
-  syncTouch();
   if (engine) engine.g.gain.setTargetAtTime(0, AC.currentTime, 0.1);
   const ok = G.cash >= G.goal;
   const day = G.day;
@@ -1317,12 +1304,11 @@ function districtLine() {
 }
 function controlsHelp() {
   return touchUI
-    ? "<li>Steer with the stick on the left. Push it further to go faster, or hold <b>GAS</b>.</li><li>Hold <b>DRIFT</b> to slide round corners, and <b>BACK</b> to reverse.</li>"
-    : "<li>Drive with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys.</li><li>Hold <kbd>Space</kbd> to drift, and <kbd>P</kbd> to pause.</li>";
+    ? "<li>Hold anywhere and the cab drives towards your finger. Let go to brake.</li><li>Sharp turns at speed drift on their own, and the cab backs up if it gets stuck.</li>"
+    : "<li>Drive with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys, or hold the mouse where you want to go.</li><li>Hold <kbd>Space</kbd> to drift, and <kbd>P</kbd> to pause.</li>";
 }
 function showTitle() {
   G.mode = "menu";
-  syncTouch();
   const first = S.fares === 0;
   showMenu(`<h1>Keep the Change</h1>
 <h2>Day ${G.day} · Shift goal $${goalFor(G.day)}</h2>
@@ -1381,7 +1367,6 @@ function pauseGame() {
   if (G.mode !== "drive") return;
   G.mode = "paused";
   clearInput();
-  syncTouch();
   if (engine && AC) engine.g.gain.setTargetAtTime(0, AC.currentTime, 0.05);
   showPause();
 }
@@ -1389,7 +1374,6 @@ function resumeGame() {
   if (G.mode !== "paused") return;
   G.mode = "drive";
   hideMenu();
-  syncTouch();
   last = performance.now();
 }
 
@@ -2020,7 +2004,7 @@ function drawEdgeArrows() {
   if (G.ride) items.push({ x: (G.ride.dest.x + 0.5) * T, y: (G.ride.dest.y + 0.5) * T, col: "#e8572e" });
   else for (const w of G.waiting) if (w.life > 0) items.push({ x: w.x, y: w.y, col: QUIRK[w.q].col });
   const top = 70 + (G.ride ? 100 : 0);
-  const bottom = touchUI ? 210 : 30;
+  const bottom = 30;
   for (const it of items) {
     const sx = cw / 2 + (it.x - cam.x) * cam.sc;
     const sy = ch / 2 + (it.y - cam.y) * cam.sc;
@@ -2131,7 +2115,7 @@ function draw() {
     K.arc(p.x, p.y, p.r * (1 + p.t), 0, Math.PI * 2);
     K.fill();
   }
-  if (G.mode !== "menu") drawCar(car.x, car.y, car.h, "#f4b41a", 32, 17, { taxi: true, lit: !G.ride, brake: keys.has("arrowdown") || keys.has("s") || touch.rev !== null });
+  if (G.mode !== "menu") drawCar(car.x, car.y, car.h, "#f4b41a", 32, 17, { taxi: true, lit: !G.ride, brake: braking });
   for (let y = ty0; y <= ty1; y++) for (let x = tx0; x <= tx1; x++) if (M[ix(x, y)] === TREE) drawTree(x, y);
   drawLabels(vx0, vy0, vx1, vy1);
   // pops
@@ -2155,7 +2139,25 @@ function draw() {
     K.fillStyle = "rgba(18,16,46,.30)";
     K.fillRect(0, 0, cw, ch);
   }
-  if (G.mode === "drive") drawEdgeArrows();
+  if (G.mode === "drive") {
+    drawEdgeArrows();
+    if (hold.id !== null) {
+      const sx = cw / 2 + (car.x - cam.x) * cam.sc;
+      const sy = ch / 2 + (car.y - cam.y) * cam.sc;
+      K.strokeStyle = "rgba(255,253,247,.35)";
+      K.lineWidth = 3;
+      K.setLineDash([4, 8]);
+      K.beginPath();
+      K.moveTo(sx, sy);
+      K.lineTo(hold.x, hold.y);
+      K.stroke();
+      K.setLineDash([]);
+      K.strokeStyle = "rgba(255,253,247,.7)";
+      K.beginPath();
+      K.arc(hold.x, hold.y, 22, 0, Math.PI * 2);
+      K.stroke();
+    }
+  }
 }
 
 // =====================================================================
@@ -2200,7 +2202,7 @@ function step(dt) {
     ty = 18 * T + Math.sin(k * 1.3) * 7 * T;
   } else {
     tx = car.x + car.vx * 0.35;
-    ty = car.y + car.vy * 0.35 + (touchUI ? 40 / cam.sc : 0);
+    ty = car.y + car.vy * 0.35;
   }
   const f = Math.min(1, dt * (G.mode === "menu" ? 1 : 5));
   cam.x += (tx - cam.x) * f;
