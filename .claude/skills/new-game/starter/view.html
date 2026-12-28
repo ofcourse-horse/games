@@ -1,0 +1,72 @@
+<meta
+  name="viewport"
+  content="width=device-width,initial-scale=1,viewport-fit=cover"
+/>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ink: light-dark(#1d1630, #fff4dc);
+    --sheet: light-dark(#fff8ea, #1b1530);
+    --accent: #e8572e;
+    font:
+      16px/1.4 system-ui,
+      sans-serif;
+  }
+  * {
+    box-sizing: border-box;
+  }
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+    background: var(--sheet);
+    color: var(--ink);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+  .bar {
+    position: fixed;
+    inset: env(safe-area-inset-top, 0) 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    padding: 12px;
+  }
+  .score {
+    margin-left: auto;
+    white-space: nowrap;
+    font-weight: 700;
+  }
+  button {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--sheet);
+    color: var(--ink);
+    font:
+      600 15px system-ui,
+      sans-serif;
+    box-shadow: 0 1px 4px #0003;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  button:focus-visible {
+    outline: 3px solid var(--accent);
+  }
+</style>
+<canvas id="board" aria-label="Game board"></canvas>
+<div class="bar">
+  <button id="exit">← Back to arcade</button>
+  <button id="stamps">Stamp book</button>
+  <span class="score" id="score" aria-live="polite"></span>
+</div>

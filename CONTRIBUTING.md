@@ -1,5 +1,8 @@
 # Make a game
 
+Using Claude Code? This repo ships authoring skills in [.claude/skills](.claude/skills/README.md)
+for scaffolding, porting, playtesting, thumbnails, stamps and submission.
+
 Install Node 24, pnpm 11 and Google Chrome. Fork and clone this repository, then run
 
     pnpm install --frozen-lockfile
