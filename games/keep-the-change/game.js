@@ -581,7 +581,8 @@ function spawnFare() {
 
 function startRide(w) {
   const D = bfs(w.tx, w.ty, false);
-  let pool = unlockedLM().filter((l) => l !== w.lm && D[ix(l.x, l.y)] >= 10);
+  const closed = (l) => parade && PAR[ix(l.x, l.y)] === parade.idx + 1;
+  let pool = unlockedLM().filter((l) => l !== w.lm && !closed(l) && D[ix(l.x, l.y)] >= 10);
   let q = w.q;
   if (q === "swap") {
     const airs = pool.filter((l) => l.air);
@@ -589,7 +590,7 @@ function startRide(w) {
     else q = "norm";
   }
   if (q === "scenic" && unlocked() < 2) q = "norm";
-  if (!pool.length) pool = unlockedLM().filter((l) => l !== w.lm);
+  if (!pool.length) pool = unlockedLM().filter((l) => l !== w.lm && !closed(l));
   const dest = pick(pool);
   const tiles = Math.max(4, D[ix(dest.x, dest.y)]);
   const eta = (3 + tiles / 4.2) * QUIRK[q].eta;
