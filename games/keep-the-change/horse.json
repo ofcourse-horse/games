@@ -1,0 +1,29 @@
+{
+  "id": "keep-the-change",
+  "title": "Keep the Change",
+  "description": "Drive a cab against the shift clock: pick up fares, find the shortcuts and drop everyone off fast enough to keep the tips coming.",
+  "author": "bengreenier",
+  "sdk": 1,
+  "version": "1.0.0",
+  "capabilities": ["storage", "stamps", "share", "haptics"],
+  "stamps": [
+    { "id": "first", "title": "First fare" },
+    { "id": "tips10", "title": "Keep the change" },
+    { "id": "carsick", "title": "Smooth operator" },
+    { "id": "shortcuts", "title": "Local knowledge" },
+    { "id": "otherport", "title": "The other airport" },
+    { "id": "floorit", "title": "Joyride" },
+    { "id": "scenic", "title": "Scenic route" },
+    { "id": "river", "title": "Over the river" },
+    { "id": "airport", "title": "Cleared for takeoff" },
+    { "id": "buzzer", "title": "Buzzer beater" },
+    { "id": "clean", "title": "No dents" },
+    { "id": "double", "title": "Big night" },
+    { "id": "day5", "title": "Regular" },
+    { "id": "day10", "title": "Veteran" },
+    { "id": "day15", "title": "Cab legend" },
+    { "id": "fares100", "title": "Hundred fares" },
+    { "id": "daily3", "title": "Commuter" },
+    { "id": "all", "title": "Complete set" }
+  ]
+}
